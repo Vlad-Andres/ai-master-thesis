@@ -19,25 +19,37 @@
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
     border-radius: 999px; background: white; border: 1px solid #dde3e9; font-size: 13px; }
   .chip i { width: 11px; height: 11px; border-radius: 50%; }
+  #numbers h2 { font-size: 14px; font-weight: 600; color: #526071; margin: 14px 0 6px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .card { background: white; border: 1px solid #dde3e9; border-radius: 10px; padding: 8px 12px; }
+  .card div { font-size: 12px; color: #6b7785; }
+  .card b { font-size: 18px; font-variant-numeric: tabular-nums; }
   #residue { min-height: 1.5em; }
 </style>
 <main>
   <h1>Lattice trajectory</h1>
-  <label>Trajectory <input id="file" type="file" accept=".tsv,text/tab-separated-values"></label>
+  <label>Files <input id="file" type="file" multiple accept=".tsv,.pdb,.txt,.out,.json"></label>
   <div class="controls">
     <button id="previous" disabled>Previous</button>
     <button id="play" disabled>Play</button>
     <button id="next" disabled>Next</button>
     <input id="step" type="range" min="0" max="0" value="0" aria-label="Frame" disabled>
-    <output id="status" aria-live="polite">Open a run's lattice-trajectory-N0.tsv.</output>
+    <output id="status" aria-live="polite">Open a lattice-trajectory-N0.tsv or a .pdb, optionally with
+      statsTable0.txt, design.out or result.json.</output>
   </div>
   <p>Drag to rotate. Scroll to zoom. Squares are strand residues, circles are coil residues.
     The chain is colored by amino acid (RasMol colors), with a node on each residue. Short lines show side-chain direction (hb-lattice only).</p>
   <p id="legend"></p>
+  <section id="numbers" hidden>
+    <h2 id="runTitle">result.json</h2>
+    <div id="runCards" class="cards"></div>
+    <h2 id="statsTitle"></h2>
+    <div id="statsCards" class="cards"></div>
+  </section>
   <canvas id="view" aria-label="Rotatable view of the lattice"></canvas>
   <p id="residue"></p>
 </main>
-<pre id="embedded-trace" hidden><!-- trajectory --></pre>
+<!-- files: open-viewer.sh puts each file here as <pre hidden data-name="NAME">TEXT</pre> -->
 <script>
 "use strict";
 
@@ -104,6 +116,33 @@ function parseTrace(text) {
     });
   }
   return result;
+}
+
+// A lattice PDB as a single frame. CA atoms are residues (coordinates are 3 x lattice
+// position, B-factor 11 marks a strand), CB atoms give the side-chain direction,
+// TER starts a new chain.
+function parsePdb(text) {
+  const residues = [];
+  let chain = 0;
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith("ENDMDL")) break;
+    if (line.startsWith("TER")) chain++;
+    if (!line.startsWith("ATOM")) continue;
+    const [x, y, z, , bFactor] = line.slice(30).trim().split(/\s+/).map(Number);
+    const atom = line.slice(12, 16).trim();
+    if (atom === "CA") {
+      residues.push({
+        chain, number: Number(line.slice(22, 26)), aa: line.slice(17, 20).trim(),
+        state: bFactor === 11 ? "strand" : "coil",
+        position: [x, y, z].map(v => Math.trunc(v / 3)), spin: [0, 0, 0], ca: [x, y, z],
+      });
+    } else if (atom === "CB" && residues.length) {
+      const last = residues.at(-1);
+      last.spin = [x, y, z].map((v, axis) => v - last.ca[axis]);
+    }
+  }
+  if (!residues.length) throw new Error("No CA atoms in this PDB.");
+  return [{ number: 0, residues }];
 }
 
 function getBounds(trajectory) {
@@ -239,6 +278,83 @@ function draw() {
   dots = entries.sort((a, b) => a.point.near - b.point.near);
 }
 
+// Numbers from the run's files, under the simulator's own names. statsTable has one row
+// per round, design.out has one set; result.json gives the settings.
+const STAT_KEYS = ["Etot", "Eint", "Eext", "Esol", "Ctot", "Cint", "Cext", "Htot", "Hint", "Hext",
+  "wcN", "wcHN", "solvN", "solvHN", "solvE", "totelE"];
+const DESIGN_KEYS = ["Eint", "Eext", "Esol", "Etot", "Cint", "Cext", "Ctot",
+  "wcN", "wcHN", "solvN", "solvHN", "solvE", "totelE"];
+let statsRows = [];
+let statsFile = "";
+let run = null;
+
+function parseStats(text) {
+  const lines = text.trim().split(/\r?\n/).filter(Boolean);
+  if (lines.length < 2) return [];
+  const header = lines[0].split("\t");
+  return lines.slice(1).map(line => {
+    const values = line.split("\t");
+    return Object.fromEntries(header.map((name, i) => [name, Number(values[i])]));
+  });
+}
+
+// design.out is "key value" pairs over several lines.
+function parseDesignOut(text) {
+  const row = {};
+  const tokens = text.split(/\s+/);
+  for (let i = 0; i < tokens.length - 1; i++) {
+    if (DESIGN_KEYS.includes(tokens[i])) row[tokens[i]] = Number(tokens[i + 1]);
+  }
+  return [row];
+}
+
+function card(label, value) {
+  const item = document.createElement("div");
+  item.className = "card";
+  const name = document.createElement("div");
+  name.textContent = label;
+  const number = document.createElement("b");
+  number.textContent = value;
+  item.append(name, number);
+  return item;
+}
+
+function showRun() {
+  const cards = document.querySelector("#runCards");
+  cards.replaceChildren();
+  document.querySelector("#runTitle").hidden = !run;
+  if (!run) return;
+  const aa = run.argv?.indexOf("-aa");
+  const matrix = aa >= 0 ? run.argv[aa + 1].split("/").pop() : "?";
+  cards.append(
+    card("simulator", run.simulator), card("T", run.temperature),
+    card("-S", run.steps_per_round), card("-W", run.rounds), card("-seed", run.seed),
+    card("-aa", matrix));
+}
+
+function showNumbers(frameNumber) {
+  const section = document.querySelector("#numbers");
+  section.hidden = !run && !statsRows.length;
+  const title = document.querySelector("#statsTitle");
+  const cards = document.querySelector("#statsCards");
+  cards.replaceChildren();
+  if (!statsRows.length) { title.textContent = ""; return; }
+  // A frame is recorded after every step, so round r ends at frame (r + 1) x steps.
+  const steps = run?.steps_per_round;
+  const round = steps ? Math.min(Math.floor(frameNumber / steps) - 1, statsRows.length - 1) :
+    statsRows.length - 1;
+  if (round < 0) {
+    title.textContent = `${statsFile}: no round finished yet`;
+    return;
+  }
+  const row = statsRows[round];
+  // without result.json there are no rounds to refer to
+  title.textContent = steps ? `${statsFile}: round ${round + 1}/${statsRows.length}` : statsFile;
+  for (const key of STAT_KEYS) {
+    if (key in row && !Number.isNaN(row[key])) cards.append(card(key, row[key]));
+  }
+}
+
 function showFrame(value) {
   index = value;
   step.value = index;
@@ -248,6 +364,7 @@ function showFrame(value) {
   previous.disabled = index === 0;
   next.disabled = index === frames.length - 1;
   residue.textContent = "";
+  showNumbers(frame.number);
   draw();
 }
 
@@ -257,8 +374,7 @@ function pause() {
   play.textContent = "Play";
 }
 
-function loadTrace(text) {
-  const loaded = parseTrace(text);
+function showFrames(loaded) {
   bounds = getBounds(loaded);
   frames = loaded;
   zoom = 1;
@@ -277,21 +393,47 @@ function loadTrace(text) {
   showFrame(0);
 }
 
+// The one entry point: a list of {name, text}, from the file picker or embedded in the
+// page by open-viewer.sh. The file name decides how each file is read.
+function loadFiles(files) {
+  let loaded = null;
+  statsRows = [];
+  run = null;
+  for (const { name, text } of files) {
+    if (name.endsWith(".tsv")) loaded = parseTrace(text);
+    else if (name.endsWith(".pdb")) loaded = parsePdb(text);
+    else if (name.endsWith(".json")) {
+      const parsed = JSON.parse(text);
+      run = parsed.replicas ? parsed.replicas[0] : parsed;  // several replicas: show rank 0
+    }
+    else if (name.endsWith(".out")) { statsRows = parseDesignOut(text); statsFile = name; }
+    else if (name.endsWith(".txt")) { statsRows = parseStats(text); statsFile = name; }
+    else throw new Error(`Don't know how to read ${name}.`);
+  }
+  if (!loaded) throw new Error("Include a trajectory (.tsv) or a structure (.pdb).");
+  showRun();
+  showFrames(loaded);
+}
+
+function showError(error) {
+  frames = [];
+  previous.disabled = next.disabled = step.disabled = play.disabled = true;
+  status.textContent = error.message;
+  residue.textContent = "";
+  legend.replaceChildren();
+  document.querySelector("#numbers").hidden = true;
+  draw();
+}
+
 file.addEventListener("change", async () => {
-  const selected = file.files[0];
-  if (!selected) return;
+  const selected = [...file.files];
+  if (!selected.length) return;
   pause();
   try {
-    const text = await selected.text();
-    if (selected !== file.files[0]) return;
-    loadTrace(text);
+    const files = await Promise.all(selected.map(async f => ({ name: f.name, text: await f.text() })));
+    loadFiles(files);
   } catch (error) {
-    if (selected !== file.files[0]) return;
-    frames = [];
-    previous.disabled = next.disabled = step.disabled = play.disabled = true;
-    status.textContent = error.message;
-    residue.textContent = "";
-    draw();
+    showError(error);
   }
 });
 
@@ -339,7 +481,10 @@ canvas.addEventListener("wheel", event => {
   draw();
 }, { passive: false });
 new ResizeObserver(draw).observe(canvas);
-const embedded = document.querySelector("#embedded-trace").textContent;
-if (embedded.trim()) loadTrace(embedded);
+const embedded = [...document.querySelectorAll("pre[data-name]")]
+  .map(pre => ({ name: pre.dataset.name, text: pre.textContent }));
+if (embedded.length) {
+  try { loadFiles(embedded); } catch (error) { showError(error); }
+}
 </script>
 </html>

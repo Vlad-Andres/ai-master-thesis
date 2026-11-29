@@ -198,6 +198,17 @@ make visualise SIM=latticewater PDB=structures/lw/P1_Fixed.pdb
 This does a short run (`STEPS=50`, `ROUNDS=2` unless you set them), embeds every
 step into a copy of `visualise/lattice-viewer.html`, and opens it in your browser.
 
+To look at files you already have, such as a final structure or a design result:
+
+```bash
+visualise/open-viewer.sh runs/<run>/outN0.pdb runs/<run>/statsTable0.txt
+visualise/open-viewer.sh <outputs>/design.pdb <outputs>/design.out
+```
+
+`open-viewer.sh` takes a trajectory (`.tsv`) or a structure (`.pdb`), plus any of
+`statsTable*.txt`, `design.out` and `result.json`. The viewer's "Files" button
+accepts the same files.
+
 ## Structures
 
 `structures/manifest.yaml` lists each file's format, chains and lengths, plus
