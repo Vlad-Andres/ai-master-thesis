@@ -9,8 +9,16 @@
   .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 12px 0; }
   #step { flex: 1; min-width: 140px; }
   canvas { display: block; width: 100%; height: clamp(360px, 65vh, 650px); background: white;
-    border: 1px solid #cbd2d9; cursor: grab; touch-action: none; }
+    border: 1px solid #dde3e9; border-radius: 12px; box-shadow: 0 2px 10px rgb(32 40 50 / 8%);
+    cursor: grab; touch-action: none; }
   canvas:active { cursor: grabbing; }
+  button { padding: 6px 14px; border: 1px solid #cbd2d9; border-radius: 8px; background: white;
+    font: inherit; cursor: pointer; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  #legend { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+    border-radius: 999px; background: white; border: 1px solid #dde3e9; font-size: 13px; }
+  .chip i { width: 11px; height: 11px; border-radius: 50%; }
   #residue { min-height: 1.5em; }
 </style>
 <main>
@@ -24,7 +32,8 @@
     <output id="status" aria-live="polite">Open a run's lattice-trajectory-N0.tsv.</output>
   </div>
   <p>Drag to rotate. Scroll to zoom. Squares are strand residues, circles are coil residues.
-    Each color is a chain. Short lines show side-chain direction (hb-lattice only).</p>
+    The chain is colored by amino acid (RasMol colors), with a node on each residue. Short lines show side-chain direction (hb-lattice only).</p>
+  <p id="legend"></p>
   <canvas id="view" aria-label="Rotatable view of the lattice"></canvas>
   <p id="residue"></p>
 </main>
@@ -41,6 +50,25 @@ const residue = document.querySelector("#residue");
 const previous = document.querySelector("#previous");
 const next = document.querySelector("#next");
 const play = document.querySelector("#play");
+const legend = document.querySelector("#legend");
+
+// RasMol "amino" colors: similar amino acids share a color (acidic red, basic blue,
+// hydrophobic green, ...). Gly and Ala are darkened to show on white. Names not listed
+// here (custom alphabets) get a hue from their name.
+const AA_COLORS = {
+  ASP: "#e60a0a", GLU: "#e60a0a", LYS: "#145aff", ARG: "#145aff",
+  CYS: "#e6c800", MET: "#e6c800", SER: "#fa9600", THR: "#fa9600",
+  PHE: "#3232aa", TYR: "#3232aa", ASN: "#00c8c8", GLN: "#00c8c8",
+  LEU: "#0f820f", VAL: "#0f820f", ILE: "#0f820f", TRP: "#b45ab4",
+  HIS: "#8282d2", PRO: "#dc9682", ALA: "#8f8f8f", GLY: "#c4c4c4",
+};
+function aaColor(aa) {
+  const known = AA_COLORS[aa.toUpperCase()];
+  if (known) return known;
+  let hash = 0;
+  for (const ch of aa) hash = (hash * 31 + ch.charCodeAt(0)) % 360;
+  return `hsl(${hash} 60% 45%)`;
+}
 
 let frames = [];
 let index = 0;
@@ -108,14 +136,15 @@ function draw() {
   const scale = zoom * Math.min(width, height) * 0.8 / span;
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  // Camera looks down from above at angle `pitch`; `near` grows toward the viewer.
   function project(position) {
     const [x, y, z] = position.map((value, axis) => value - center[axis]);
     const across = cy * x - sy * y;
     const depth = sy * x + cy * y;
     return {
       x: width / 2 + across * scale,
-      y: height / 2 + (sp * depth - cp * z) * scale,
-      depth: cp * depth + sp * z,
+      y: height / 2 - (sp * depth + cp * z) * scale,
+      near: sp * z - cp * depth,
     };
   }
 
@@ -125,6 +154,7 @@ function draw() {
     ctx.lineTo(b.x, b.y);
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
+    ctx.lineCap = "round";
     ctx.stroke();
   }
 
@@ -132,10 +162,10 @@ function draw() {
   const [x1, y1] = high;
   const stride = Math.max(1, Math.ceil(Math.max(x1 - x0, y1 - y0) / 25));
   for (let x = x0; x <= x1; x += stride) {
-    line(project([x, y0, z0]), project([x, y1, z0]), "#e0e5eb", 1);
+    line(project([x, y0, z0]), project([x, y1, z0]), "#eef1f4", 1);
   }
   for (let y = y0; y <= y1; y += stride) {
-    line(project([x0, y, z0]), project([x1, y, z0]), "#e0e5eb", 1);
+    line(project([x0, y, z0]), project([x1, y, z0]), "#eef1f4", 1);
   }
   const origin = project(low);
   const axes = [[x1, y0, z0], [x0, y1, z0], [x0, y0, high[2]]];
@@ -149,33 +179,64 @@ function draw() {
   const entries = frames[index].residues.map(data => ({
     data, point: project(data.position),
     tip: project(data.position.map((value, axis) => value + 0.45 * data.spin[axis])),
-    color: `hsl(${data.chain * 137.5 % 360} 65% 38%)`,
+    color: `hsl(${data.chain * 137.5 % 360} 35% 68%)`,
+    residueColor: aaColor(data.aa),
   }));
+  // 0 = farthest residue, 1 = nearest residue in this frame
+  const nears = entries.map(e => e.point.near);
+  const nearMin = Math.min(...nears), nearRange = Math.max(...nears) - nearMin || 1;
+  const nearness = point => (point.near - nearMin) / nearRange;
+
+  // The chain is a tube: each bond is split at its middle and each half takes the color of
+  // the residue at that end, with a small node on the residue itself. Everything is drawn
+  // from far to near, so nearer parts cover farther ones; farther parts are smaller and paler.
+  const items = [];
+  function halfBond(from, mid, midNear) {
+    const t = (nearness(from.point) + midNear) / 2 - 0.001;  // just behind its own node
+    items.push({ t, draw: () => line(from.point, mid, from.residueColor, 9 * (0.6 + 0.5 * t)) });
+  }
   for (let i = 1; i < entries.length; i++) {
     const a = entries[i - 1], b = entries[i];
     const distance = a.data.position.reduce(
       (sum, value, axis) => sum + Math.abs(value - b.data.position[axis]), 0);
     // A bond crossing a periodic boundary would span the box in this view.
     if (a.data.chain === b.data.chain && b.data.number === a.data.number + 1 && distance === 1) {
-      line(a.point, b.point, a.color, 2);
+      const mid = { x: (a.point.x + b.point.x) / 2, y: (a.point.y + b.point.y) / 2 };
+      const midNear = (nearness(a.point) + nearness(b.point)) / 2;
+      halfBond(a, mid, midNear);
+      halfBond(b, mid, midNear);
     }
+  }
+  for (const entry of entries) {
+    const t = nearness(entry.point);
+    items.push({ t, draw: () => drawResidue(entry, 0.6 + 0.5 * t) });
   }
 
-  dots = entries.sort((a, b) => b.point.depth - a.point.depth);
-  for (const { point, tip, data, color } of dots) {
-    line(point, tip, color, 2);
-    ctx.fillStyle = color;
+  function drawResidue({ point, tip, data, residueColor }, size) {
+    line(point, tip, residueColor, 3 * size);
+    ctx.fillStyle = residueColor;
     ctx.beginPath();
-    ctx.arc(tip.x, tip.y, 2.5, 0, 2 * Math.PI);
+    ctx.arc(tip.x, tip.y, 3.5 * size, 0, 2 * Math.PI);
     ctx.fill();
+    ctx.beginPath();
     if (data.state === "strand") {
-      ctx.fillRect(point.x - 4, point.y - 4, 8, 8);
+      ctx.rect(point.x - 5 * size, point.y - 5 * size, 10 * size, 10 * size);
     } else {
-      ctx.beginPath();
-      ctx.arc(point.x, point.y, 4.5, 0, 2 * Math.PI);
-      ctx.fill();
+      ctx.arc(point.x, point.y, 5.5 * size, 0, 2 * Math.PI);
     }
+    ctx.fill();
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
   }
+
+  for (const { t, draw } of items.sort((a, b) => a.t - b.t)) {
+    ctx.globalAlpha = 0.3 + 0.7 * t;
+    draw();
+  }
+  ctx.globalAlpha = 1;
+  // hover picks the last match, which is now the nearest residue
+  dots = entries.sort((a, b) => a.point.near - b.point.near);
 }
 
 function showFrame(value) {
@@ -203,6 +264,16 @@ function loadTrace(text) {
   zoom = 1;
   step.max = frames.length - 1;
   step.disabled = play.disabled = frames.length < 2;
+  legend.replaceChildren();
+  const names = [...new Set(frames.flatMap(f => f.residues.map(r => r.aa)))].sort();
+  for (const aa of names) {
+    const item = document.createElement("span");
+    item.className = "chip";
+    const dot = document.createElement("i");
+    dot.style.background = aaColor(aa);
+    item.append(dot, aa);
+    legend.append(item);
+  }
   showFrame(0);
 }
 
@@ -256,7 +327,7 @@ canvas.onpointermove = event => {
   }
   const box = canvas.getBoundingClientRect();
   const hit = dots.findLast(({ point }) =>
-    Math.hypot(point.x - event.clientX + box.left, point.y - event.clientY + box.top) < 7);
+    Math.hypot(point.x - event.clientX + box.left, point.y - event.clientY + box.top) < 11);
   residue.textContent = hit ?
     `Chain ${hit.data.chain} · residue ${hit.data.number} ${hit.data.aa} · r[${hit.data.position.join("][")}] · ${hit.data.state} · spin (${hit.data.spin.join(", ")})` : "";
 };

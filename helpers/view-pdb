@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Usage: helpers/view-pdb simulators/structures/lw/P1_Fixed.pdb
+set -eu
+[[ $# == 1 && -r "$1" ]] || { echo "Usage: $0 path/to/lattice.pdb" >&2; exit 2; }
+viewer="$(dirname "$0")/../simulators/visualise/lattice-viewer.html"
+page="$(mktemp -d)/lattice-viewer.html"
+
+# Insert one frame at the existing viewer's trajectory placeholder.
+awk -v pdb="$1" '
+  !/<!-- trajectory -->/ { print; next }
+  {
+    split($0, html, "<!-- trajectory -->")
+    print html[1] "frame\t0"
+    while ((getline row < pdb) > 0 && row !~ /^ENDMDL/) {
+      if (row ~ /^TER/) chain++
+      if (row !~ /^ATOM/) continue
+      split(substr(row, 31), v)
+      if (substr(row, 13, 4) == " CA ") {
+        if (residue) print residue, dx, dy, dz, state
+        x=v[1]; y=v[2]; z=v[3]
+        residue = sprintf("%d\t%d\t%s\t%d\t%d\t%d", chain, substr(row,23,4), substr(row,18,3), x/3, y/3, z/3)
+        dx=dy=dz=0
+        state = (v[5] == 11 ? "strand" : "coil")
+      } else if (substr(row, 13, 4) == " CB ") { dx=v[1]-x; dy=v[2]-y; dz=v[3]-z }
+    }
+    if (!residue) { print "No CA atoms in " pdb > "/dev/stderr"; exit 1 }
+    print residue, dx, dy, dz, state
+    print html[2]
+  }
+' OFS=$'\t' "$viewer" > "$page"
+echo "$page"
+if command -v open >/dev/null; then open "$page"; else xdg-open "$page"; fi
