@@ -29,7 +29,17 @@ target:   T1 T2 T3 T4 T5
 peptide:  P1 P2 P3        ← Cext = 3
 ```
 ___
-### Algorithm:
+
+## Peptide design in 2D space using the LatticeWatter simulator
+
+### Initial design of candidates (given target T)
+1. Develop a selection of multiple one-plane shapes of the candidates
+2. Combine them with the given target T on adjacent planes
+3. Run the design algorithm for each of them -> perturbed amino-acids
+
+> After this phase we should end up with a selection of initially simulated sequences from which it is expected to further tackle them in order to increase the binding.
+
+### Algorithm for simulation:
 1. Get P(x) for each state during the simulation phase, x - # of contacts
 $$
    P(x) = \frac{count(x)}{count_{\text{total}}}

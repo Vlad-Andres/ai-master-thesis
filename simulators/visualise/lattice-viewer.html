@@ -34,11 +34,15 @@
     <button id="play" disabled>Play</button>
     <button id="next" disabled>Next</button>
     <input id="step" type="range" min="0" max="0" value="0" aria-label="Frame" disabled>
+    <label><input id="contacts" type="checkbox" checked> Contacts</label>
     <output id="status" aria-live="polite">Open a lattice-trajectory-N0.tsv or a .pdb, optionally with
       statsTable0.txt, design.out or result.json.</output>
   </div>
   <p>Drag to rotate. Scroll to zoom. Squares are strand residues, circles are coil residues.
-    The chain is colored by amino acid (RasMol colors), with a node on each residue. Short lines show side-chain direction (hb-lattice only).</p>
+    Each node is a residue, colored by amino acid (RasMol colors); hover one to see its details.
+    Grey lines are bonds. Contacts, residues that touch without being bonded, are dark dashes
+    between chains and light dots within a chain. Short colored lines show side-chain direction
+    (hb-lattice only).</p>
   <p id="legend"></p>
   <section id="numbers" hidden>
     <h2 id="runTitle">result.json</h2>
@@ -62,6 +66,7 @@ const residue = document.querySelector("#residue");
 const previous = document.querySelector("#previous");
 const next = document.querySelector("#next");
 const play = document.querySelector("#play");
+const contactsToggle = document.querySelector("#contacts");
 const legend = document.querySelector("#legend");
 
 // RasMol "amino" colors: similar amino acids share a color (acidic red, basic blue,
@@ -187,13 +192,14 @@ function draw() {
     };
   }
 
-  function line(a, b, color, width) {
+  function line(a, b, color, width, dash = []) {
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.lineCap = "round";
+    ctx.setLineDash(dash);
     ctx.stroke();
   }
 
@@ -218,7 +224,6 @@ function draw() {
   const entries = frames[index].residues.map(data => ({
     data, point: project(data.position),
     tip: project(data.position.map((value, axis) => value + 0.45 * data.spin[axis])),
-    color: `hsl(${data.chain * 137.5 % 360} 35% 68%)`,
     residueColor: aaColor(data.aa),
   }));
   // 0 = farthest residue, 1 = nearest residue in this frame
@@ -226,24 +231,57 @@ function draw() {
   const nearMin = Math.min(...nears), nearRange = Math.max(...nears) - nearMin || 1;
   const nearness = point => (point.near - nearMin) / nearRange;
 
-  // The chain is a tube: each bond is split at its middle and each half takes the color of
-  // the residue at that end, with a small node on the residue itself. Everything is drawn
+  // Contacts, counted the way the simulator counts them: two residues on neighbouring lattice
+  // sites that are not bonded (bonded = consecutive in the same chain). Between chains that is
+  // Cext, within a chain Cint. Every empty neighbouring site is a water site. Neighbours across
+  // a periodic boundary are not found here, the same as for bonds.
+  // LatticeWater is built with AGGR (Stats.hpp), so its Cext number leaves out contacts with a
+  // threonine. Those contacts still add to Eext and are not water, so they are shown here.
+  const siteIndex = new Map(entries.map((entry, i) => [entry.data.position.join(), i]));
+  const contactPairs = [];
+  entries.forEach((a, i) => {
+    a.contacts = [];
+    a.water = 0;
+    for (const axis of [0, 1, 2]) {
+      for (const sign of [1, -1]) {
+        const site = a.data.position.map((value, k) => value + (k === axis ? sign : 0));
+        const j = siteIndex.get(site.join());
+        if (j === undefined) {
+          a.water++;
+          continue;
+        }
+        const b = entries[j];
+        if (a.data.chain === b.data.chain && Math.abs(a.data.number - b.data.number) === 1) continue;
+        a.contacts.push(b);
+        if (j > i) contactPairs.push([a, b]);  // each pair once
+      }
+    }
+  });
+
+  // Each residue is a node colored by its amino acid, and only residues are drawn as nodes, so
+  // every colored dot can be hovered. Bonds are thin grey lines between them. Everything is drawn
   // from far to near, so nearer parts cover farther ones; farther parts are smaller and paler.
   const items = [];
-  function halfBond(from, mid, midNear) {
-    const t = (nearness(from.point) + midNear) / 2 - 0.001;  // just behind its own node
-    items.push({ t, draw: () => line(from.point, mid, from.residueColor, 9 * (0.6 + 0.5 * t)) });
-  }
   for (let i = 1; i < entries.length; i++) {
     const a = entries[i - 1], b = entries[i];
     const distance = a.data.position.reduce(
       (sum, value, axis) => sum + Math.abs(value - b.data.position[axis]), 0);
     // A bond crossing a periodic boundary would span the box in this view.
     if (a.data.chain === b.data.chain && b.data.number === a.data.number + 1 && distance === 1) {
-      const mid = { x: (a.point.x + b.point.x) / 2, y: (a.point.y + b.point.y) / 2 };
-      const midNear = (nearness(a.point) + nearness(b.point)) / 2;
-      halfBond(a, mid, midNear);
-      halfBond(b, mid, midNear);
+      // Just behind both of its residues, so their nodes cover the bond's ends
+      const t = Math.min(nearness(a.point), nearness(b.point)) - 0.001;
+      items.push({ t, draw: () => line(a.point, b.point, "#9aa5b1", 2.5 * (0.6 + 0.5 * t)) });
+    }
+  }
+  if (contactsToggle.checked) {
+    for (const [a, b] of contactPairs) {
+      // Behind the bonds and nodes: dark dashes between chains, light round dots within a chain
+      // (zero-length dashes with round caps draw as dots)
+      const t = Math.min(nearness(a.point), nearness(b.point)) - 0.002;
+      const size = 0.6 + 0.5 * t;
+      items.push({ t, draw: () => a.data.chain !== b.data.chain
+        ? line(a.point, b.point, "#526071", 1.6 * size, [6, 4])
+        : line(a.point, b.point, "#a7b0ba", 2.4 * size, [0, 5 * size]) });
     }
   }
   for (const entry of entries) {
@@ -252,16 +290,14 @@ function draw() {
   }
 
   function drawResidue({ point, tip, data, residueColor }, size) {
+    // Side-chain direction as a short line without an end dot (zero length when there is none)
     line(point, tip, residueColor, 3 * size);
     ctx.fillStyle = residueColor;
     ctx.beginPath();
-    ctx.arc(tip.x, tip.y, 3.5 * size, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.beginPath();
     if (data.state === "strand") {
-      ctx.rect(point.x - 5 * size, point.y - 5 * size, 10 * size, 10 * size);
+      ctx.rect(point.x - 6.5 * size, point.y - 6.5 * size, 13 * size, 13 * size);
     } else {
-      ctx.arc(point.x, point.y, 5.5 * size, 0, 2 * Math.PI);
+      ctx.arc(point.x, point.y, 7 * size, 0, 2 * Math.PI);
     }
     ctx.fill();
     ctx.strokeStyle = "white";
@@ -470,9 +506,24 @@ canvas.onpointermove = event => {
   const box = canvas.getBoundingClientRect();
   const hit = dots.findLast(({ point }) =>
     Math.hypot(point.x - event.clientX + box.left, point.y - event.clientY + box.top) < 11);
-  residue.textContent = hit ?
-    `Chain ${hit.data.chain} · residue ${hit.data.number} ${hit.data.aa} · r[${hit.data.position.join("][")}] · ${hit.data.state} · spin (${hit.data.spin.join(", ")})` : "";
+  residue.textContent = hit ? describe(hit) : "";
 };
+contactsToggle.onchange = () => draw();
+
+// The hover line: the residue, then what it touches (as found in draw)
+function describe({ data, contacts, water }) {
+  const partner = ({ data: other }) =>
+    `${other.aa} ${other.number}` + (other.chain === data.chain ? "" : ` (chain ${other.chain})`);
+  const between = contacts.filter(c => c.data.chain !== data.chain).map(partner);
+  const within = contacts.filter(c => c.data.chain === data.chain).map(partner);
+  return [
+    `Chain ${data.chain} · residue ${data.number} ${data.aa} · r[${data.position.join("][")}]`,
+    `${data.state} · spin (${data.spin.join(", ")})`,
+    between.length && `interchain contacts: ${between.join(", ")}`,
+    within.length && `intra-chain contacts: ${within.join(", ")}`,
+    `water sites: ${water}`,
+  ].filter(Boolean).join(" · ");
+}
 canvas.onpointerleave = () => { residue.textContent = ""; };
 canvas.addEventListener("wheel", event => {
   if (!frames.length) return;
