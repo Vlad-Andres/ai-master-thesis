@@ -1,0 +1,16 @@
+MODEL 
+RIG
+ATOM      0  CA  ALA A   0          3       6       0   1.00 22.00
+ATOM      1  CA  PRO A   1          0       6       0   1.00 22.00
+ATOM      2  CA  GLU A   2          0       9       0   1.00 22.00
+ATOM      3  CA  VAL A   3          3       9       0   1.00 22.00
+ATOM      4  CA  ASP A   4          3      12       0   1.00 22.00
+ATOM      5  CA  LYS A   5          0      12       0   1.00 22.00
+TER   
+ATOM      0  CA  GLY B   0          0       0       3   1.00 22.00
+ATOM      1  CA  ASN B   1          0       3       3   1.00 22.00
+ATOM      2  CA  HIS B   2          0       6       3   1.00 22.00
+ATOM      3  CA  ARG B   3          0       9       3   1.00 22.00
+ATOM      4  CA  GLN B   4          0      12       3   1.00 22.00
+ATOM      5  CA  SER B   5          0      15       3   1.00 22.00
+TER   
