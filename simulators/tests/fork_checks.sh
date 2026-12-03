@@ -135,4 +135,19 @@ assert all(int(v) is not None for r in rows for v in (r[0], r[1], *r[3:9]))
 EOF
 then pass "-visualise trajectory format"; else bad "-visualise trajectory format"; fi
 
+if [ "$1" = lw ]; then
+  run sparse7 "${common[@]}" "${single[@]}" -seed 7 -visualise -frameEvery 700
+  if python3 - "$work/vis7/lattice-trajectory-N0.tsv" "$work/sparse7/lattice-trajectory-N0.tsv" <<'EOF'
+import sys
+from pathlib import Path
+
+def frames(path):
+    blocks = Path(path).read_text().split("frame\t")[1:]
+    return [block.split("\n", 1)[1] for block in blocks]
+
+assert frames(sys.argv[2]) == frames(sys.argv[1])[::700]
+EOF
+  then pass "-frameEvery saves step zero and every Nth step across rounds"; else bad "-frameEvery sampling"; fi
+fi
+
 exit "$fail"

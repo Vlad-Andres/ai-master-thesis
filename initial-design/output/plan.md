@@ -1,0 +1,8 @@
+1. create Unbound strcutre by running at higher at ~ 1 000 000 steps. (check the stats to determine needed steps)
+2. from unbound run at different temperatures to find the temperature where its most binding, specific for desing (to check) (binding temp my be dependent on E-int and how long the sequences C-int or C-ext)
+3. 
+
+TODO: in futere 10 external and 5 internal contant (find one stable temperature later)
+
+
+TODO: look at the pdb of 
