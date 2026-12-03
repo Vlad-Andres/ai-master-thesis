@@ -368,6 +368,12 @@ function showRun() {
     card("-aa", matrix));
 }
 
+// Steps between two frames: the run's -frameEvery (LatticeWater), else 1 (a frame per step).
+function frameEvery() {
+  const at = run?.argv?.indexOf("-frameEvery") ?? -1;
+  return at >= 0 ? Number(run.argv[at + 1]) : 1;
+}
+
 function showNumbers(frameNumber) {
   const section = document.querySelector("#numbers");
   section.hidden = !run && !statsRows.length;
@@ -375,9 +381,9 @@ function showNumbers(frameNumber) {
   const cards = document.querySelector("#statsCards");
   cards.replaceChildren();
   if (!statsRows.length) { title.textContent = ""; return; }
-  // A frame is recorded after every step, so round r ends at frame (r + 1) x steps.
+  // Frame f is the state after step f x frameEvery, so round r ends at step (r + 1) x steps.
   const steps = run?.steps_per_round;
-  const round = steps ? Math.min(Math.floor(frameNumber / steps) - 1, statsRows.length - 1) :
+  const round = steps ? Math.min(Math.floor(frameNumber * frameEvery() / steps) - 1, statsRows.length - 1) :
     statsRows.length - 1;
   if (round < 0) {
     title.textContent = `${statsFile}: no round finished yet`;
@@ -396,7 +402,7 @@ function showFrame(value) {
   step.value = index;
   const frame = frames[index];
   status.textContent = frame.number === 0 ? "Step 0 (initial)" :
-    `Step ${frame.number} / ${frames.at(-1).number}`;
+    `Step ${frame.number * frameEvery()} / ${frames.at(-1).number * frameEvery()}`;
   previous.disabled = index === 0;
   next.disabled = index === frames.length - 1;
   residue.textContent = "";

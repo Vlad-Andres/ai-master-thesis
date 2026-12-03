@@ -126,7 +126,7 @@ chain and tries a move of one residue.
 | `eMap_N<rank>.tab` | simulator | The same kind of tally, over total energy |
 | `clusterSizeN<rank>.tab` | simulator (LatticeWater) | Cluster sizes. Only filled in grand-canonical mode, so it's empty in normal runs |
 | `outN<rank>.pdb` | simulator | Final conformation |
-| `lattice-trajectory-N<rank>.tsv`, `lattice-viewer.html` | fork (`-visualise`) | Trajectory and viewer |
+| `lattice-trajectory-N<rank>.tsv`, `lattice-viewer.html` | fork (`-visualise`) | Trajectory and viewer. A frame per step; LatticeWater's `-frameEvery N` keeps only every N-th step |
 | `stdout.txt` | `run.sh` | The simulator's terminal output, including the initial and final stats |
 | `version.txt` | `run.sh` | Simulator commit and binary build time |
 
