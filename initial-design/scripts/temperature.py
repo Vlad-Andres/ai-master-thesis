@@ -27,7 +27,12 @@ def unbind_peptide(designed_pdb: str, unbinding_steps: int = UNBOUND_PHASE_STEPS
     print(f"[debug] unbinding at T = 1.0 for {unbinding_steps} steps")
 
     hot_run_output = run_latticewater(
-        designed_pdb, t_min=1.0, t_max=1.0, steps_per_round=unbinding_steps, rounds=1, seed=seed,
+        designed_pdb,
+        t_min=1.0,
+        t_max=1.0,
+        steps_per_round=unbinding_steps,
+        rounds=1,
+        seed=seed
     )
 
     if json.loads(hot_run_output.result_json_per_rank[0])["final"]["Cext"] > 0:
@@ -60,11 +65,15 @@ def simulate_temperatures(
     print(f"[debug] simulating T {t_min:.3f} .. {t_max:.3f}, {rounds} rounds x {steps_per_round} steps, seed {seed}")
 
     latticewater_output = run_latticewater(
-        start_pdb, t_min=t_min, t_max=t_max,
-        steps_per_round=steps_per_round, rounds=rounds,
-        process_count=16, seed=seed,  # 16 = LatticeWater's MAX_PROCS
+        start_pdb,
+        t_min=t_min,
+        t_max=t_max,
+        steps_per_round=steps_per_round,
+        rounds=rounds,
+        seed=seed,
+        process_count=16,  # 16 = LatticeWater's MAX_PROCS
         frame_interval=steps_per_round if visualise else None,
-        on_progress_callback=on_progress_callback,
+        on_progress_callback=on_progress_callback
     )
 
     temperature_runs = []
@@ -76,7 +85,7 @@ def simulate_temperatures(
 
         temperature_run = TemperatureRun(
             temperature=json.loads(rank_result_json)["temperature"],
-            interchain_contacts_per_round=np.array([int(row["Cext"]) for row in rank_stats_rows]),
+            interchain_contacts_per_round=np.array([int(row["Cext"]) for row in rank_stats_rows])
         )
 
         if visualise and latticewater_output.lattice_trajectory_per_rank is not None:
@@ -84,7 +93,7 @@ def simulate_temperatures(
             temperature_run.lattice_viewer_files = {
                 "lattice-trajectory.tsv": rank_trajectory.partition("frame\t1001\n")[0],
                 "statsTable.txt": rank_stats_table,
-                "result.json": rank_result_json,
+                "result.json": rank_result_json
             }
 
         temperature_runs.append(temperature_run)
@@ -96,7 +105,12 @@ def find_representative_temperature(designed_pdb: str) -> RepresentativeTemperat
     unbound_pdb = unbind_peptide(designed_pdb)
 
     scan_runs = simulate_temperatures(
-        unbound_pdb, SCAN_T_MIN, SCAN_T_MAX, SCAN_STEPS_PER_ROUND, SCAN_ROUNDS, seed=SCAN_SEED,
+        unbound_pdb,
+        SCAN_T_MIN,
+        SCAN_T_MAX,
+        SCAN_STEPS_PER_ROUND,
+        SCAN_ROUNDS,
+        seed=SCAN_SEED
     )
 
     scan_temperatures = np.array([scan_run.temperature for scan_run in scan_runs])
@@ -110,7 +124,12 @@ def find_representative_temperature(designed_pdb: str) -> RepresentativeTemperat
     detail_t_max = steepest_temperature + DETAIL_HALF_WIDTH
 
     detail_runs = simulate_temperatures(
-        unbound_pdb, detail_t_min, detail_t_max, DETAIL_STEPS_PER_ROUND, DETAIL_ROUNDS, seed=DETAIL_SEED,
+        unbound_pdb,
+        detail_t_min,
+        detail_t_max,
+        DETAIL_STEPS_PER_ROUND,
+        DETAIL_ROUNDS,
+        seed=DETAIL_SEED
     )
 
     best_detail_run = run_with_most_binding_cycles(detail_runs)
@@ -121,11 +140,13 @@ def find_representative_temperature(designed_pdb: str) -> RepresentativeTemperat
         return None
 
     best_run_cycle_stats = binding_cycle_stats(best_detail_run.interchain_contacts_per_round)
-    print(f"[debug] best T = {best_detail_run.temperature:.3f}: {best_run_cycle_stats.binding_cycle_count} cycles, "
-          f"first contact in round {best_run_cycle_stats.first_contact_round}")
+    best_temperature = best_detail_run.temperature
+    cycle_count = best_run_cycle_stats.binding_cycle_count
+    first_contact_round = best_run_cycle_stats.first_contact_round
+    print(f"[debug] best T = {best_temperature:.3f}: {cycle_count} cycles, first contact round {first_contact_round}")
 
     return RepresentativeTemperature(
-        temperature=best_detail_run.temperature,
-        binding_cycle_count=best_run_cycle_stats.binding_cycle_count,
-        first_contact_round=best_run_cycle_stats.first_contact_round,
+        temperature=best_temperature,
+        binding_cycle_count=cycle_count,
+        first_contact_round=first_contact_round
     )

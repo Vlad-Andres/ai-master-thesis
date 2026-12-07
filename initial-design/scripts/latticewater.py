@@ -62,7 +62,10 @@ def run_latticewater(
 
         with (temp_run_directory / "stdout.txt").open("w") as log_file:
             simulator_process = subprocess.Popen(
-                simulator_command, cwd=temp_run_directory, stdout=log_file, stderr=subprocess.STDOUT,
+                simulator_command,
+                cwd=temp_run_directory,
+                stdout=log_file,
+                stderr=subprocess.STDOUT
             )
 
             try:
@@ -98,5 +101,5 @@ def run_latticewater(
             final_structure_pdb=read_output_file("outN0.pdb"),
             result_json_per_rank=[read_output_file(name) for name in result_json_names],
             stats_table_per_rank=[read_output_file(f"statsTable{rank}.txt") for rank in ranks],
-            lattice_trajectory_per_rank=lattice_trajectory_per_rank,
+            lattice_trajectory_per_rank=lattice_trajectory_per_rank
         )

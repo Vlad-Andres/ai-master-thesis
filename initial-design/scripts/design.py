@@ -102,7 +102,10 @@ def run_sequence_design(pair_pdb: str, seed: int) -> tuple[str, str]:
 
         design_process = subprocess.run(
             [GRANCAN_EXECUTABLE, "-i", "input.pdb", *sequence_design_flags(seed)],
-            cwd=temp_run_directory, capture_output=True, text=True, check=False,
+            cwd=temp_run_directory,
+            capture_output=True,
+            text=True,
+            check=False
         )
 
         # Error handle
@@ -139,7 +142,7 @@ def read_design_report(design_out_text: str) -> DesignReport:
         total_energy=stat_values_by_name["Etot"],
         internal_contacts=stat_values_by_name["Cint"],
         interchain_contacts=stat_values_by_name["Cext"],
-        total_contacts=stat_values_by_name["Ctot"],
+        total_contacts=stat_values_by_name["Ctot"]
     )
 
 
@@ -160,15 +163,16 @@ def design_every_candidate_with_every_seed(
 
             design_report = read_design_report(design_out_text)
             sequence_text = " ".join(design_report.designed_sequence)
-            print(f"[debug]   -> {sequence_text}  Etot {design_report.total_energy}  "
-                  f"Cext {design_report.interchain_contacts}")
+            total_energy, interchain_contacts = design_report.total_energy, design_report.interchain_contacts
+            print(f"[debug]   -> {sequence_text}  Etot {total_energy}  Cext {interchain_contacts}")
 
-            designed_candidates.append(DesignedCandidate(
+            designed_candidate = DesignedCandidate(
                 **asdict(design_report),
                 candidate_label=candidate_label,
                 design_seed=design_seed,
-                pair_pdb=designed_pair_pdb,
-            ))
+                pair_pdb=designed_pair_pdb
+            )
+            designed_candidates.append(designed_candidate)
 
     return designed_candidates
 

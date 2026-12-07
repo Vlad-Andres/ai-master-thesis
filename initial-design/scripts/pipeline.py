@@ -35,12 +35,13 @@ def run_initial_design_pipeline(
         sequence_text = " ".join(design.designed_sequence)
         print(f"[debug] phase 2 for {pdb_path.stem} ({design_number}/{len(best_designs)}): {sequence_text}")
 
-        results.append(InitialDesignResult(
+        result = InitialDesignResult(
             design_name=pdb_path.stem,
             designed_sequence=design.designed_sequence,
             total_energy=design.total_energy,
-            representative_temperature=find_representative_temperature(design.pair_pdb),
-        ))
+            representative_temperature=find_representative_temperature(design.pair_pdb)
+        )
+        results.append(result)
 
         results_json = json.dumps([asdict(result) for result in results], indent=1)
         (output_folder / "results.json").write_text(results_json + "\n")
@@ -52,12 +53,25 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", type=Path, help="target PDB: one planar chain (chain A)")
     parser.add_argument("output", type=Path, help="folder for design_*.pdb and results.json")
-    parser.add_argument("--seeds", type=int, nargs="+", default=DESIGN_SEEDS,
-                        help=f"design seeds (default: {DESIGN_SEEDS})")
-    parser.add_argument("--n-best", type=int, default=N_BEST_DESIGNS,
-                        help=f"designs to keep (default: {N_BEST_DESIGNS})")
+    parser.add_argument(
+        "--seeds",
+        type=int,
+        nargs="+",
+        default=DESIGN_SEEDS,
+        help=f"design seeds (default: {DESIGN_SEEDS})"
+    )
+    parser.add_argument(
+        "--n-best",
+        type=int,
+        default=N_BEST_DESIGNS,
+        help=f"designs to keep (default: {N_BEST_DESIGNS})"
+    )
     arguments = parser.parse_args()
 
-    for result in run_initial_design_pipeline(arguments.target.read_text(), arguments.output,
-                                              arguments.seeds, arguments.n_best):
+    for result in run_initial_design_pipeline(
+        arguments.target.read_text(),
+        arguments.output,
+        arguments.seeds,
+        arguments.n_best
+    ):
         print(result)

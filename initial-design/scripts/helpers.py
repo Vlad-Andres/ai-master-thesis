@@ -69,7 +69,7 @@ def binding_cycle_stats(interchain_contacts_per_round: np.ndarray) -> BindingCyc
     return BindingCycleStats(
         fraction_of_rounds_bound=float(is_bound_per_round.mean()),
         first_contact_round=first_contact_round,
-        binding_cycle_count=binding_cycle_count,
+        binding_cycle_count=binding_cycle_count
     )
 
 
