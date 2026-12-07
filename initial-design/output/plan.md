@@ -6,3 +6,9 @@ TODO: in futere 10 external and 5 internal contant (find one stable temperature 
 
 
 TODO: look at the pdb of 
+
+
+Changes to discuss during meeting on Tue 8 Dec 2026:
+
+1. Implementation of notebook 2 - find best temperature that facilitates binding-unbinidng cycles
+2. scripts created - modular python scripts combined in a simple pipeline to go from a target throguh the initial design phase

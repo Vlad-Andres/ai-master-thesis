@@ -4,9 +4,48 @@ version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
     "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
 ]
 
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
+    "ruff>=0.17.6",
 ]
+
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+include = ["scripts/**/*.py"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # import sorting
+    "N",        # naming
+    "B",        # bugbear
+    "A",        # shadowing builtins
+    "C4",       # comprehensions
+    "C90",      # complexity
+    "UP",       # modern syntax
+    "SIM",      # simplifications
+    "RET",      # returns
+    "PIE",
+    "PL",       # pylint
+    "PERF",
+    "RUF",
+    "ERA",      # commented-out code
+    "ARG",      # unused arguments
+    "PTH",      # pathlib over os.path
+    "TRY",      # exception handling
+    "FBT",      # boolean positional arguments
+    "S",        # security
+]
+ignore = [
+    "TRY003",   # Error messages written at the raise are clearer here than custom exception classes
+    "S603",     # The subprocess commands are lists built in code, not shell strings
+]
+
+[tool.ruff.lint.pylint]
+max-args = 9  # run_latticewater: 6 simulator settings + 3 keyword-only options

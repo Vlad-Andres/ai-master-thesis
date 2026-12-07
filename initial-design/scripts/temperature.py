@@ -1,0 +1,131 @@
+import csv
+import json
+from collections.abc import Callable
+
+import numpy as np
+
+from scripts.helpers import (
+    binding_cycle_stats,
+    fraction_of_rounds_bound_per_run,
+    run_with_most_binding_cycles,
+    steepest_drop_index_and_temperature,
+)
+from scripts.latticewater import run_latticewater
+from scripts.structs import RepresentativeTemperature, TemperatureRun
+
+UNBOUND_PHASE_STEPS = 1_000_000
+SCAN_T_MIN, SCAN_T_MAX = 0.05, 0.5  # 16 evenly spaced temperatures between these
+SCAN_STEPS_PER_ROUND = 100_000
+SCAN_ROUNDS = 1_000  # total => 100 000 000 MC operations
+DETAIL_HALF_WIDTH = 0.04  # Detailed temperatures span the steepest drop ± this
+DETAIL_STEPS_PER_ROUND = 100_000
+DETAIL_ROUNDS = 1_000
+SCAN_SEED, DETAIL_SEED = 1, 101
+
+
+def unbind_peptide(designed_pdb: str, unbinding_steps: int = UNBOUND_PHASE_STEPS, seed: int = 1) -> str:
+    print(f"[debug] unbinding at T = 1.0 for {unbinding_steps} steps")
+
+    hot_run_output = run_latticewater(
+        designed_pdb, t_min=1.0, t_max=1.0, steps_per_round=unbinding_steps, rounds=1, seed=seed,
+    )
+
+    if json.loads(hot_run_output.result_json_per_rank[0])["final"]["Cext"] > 0:
+        raise ValueError("The peptide is still bound after the hot phase: increase UNBOUND_PHASE_STEPS.")
+
+    print("[debug] peptide unbound")
+
+    return hot_run_output.final_structure_pdb
+
+
+def simulate_temperatures(
+        start_pdb: str,
+        t_min: float,
+        t_max: float,
+        steps_per_round: int,
+        rounds: int,
+        seed: int,
+        *,
+        visualise: bool = False,
+        on_progress_callback: Callable[[int], None] | None = None,
+    ) -> list[TemperatureRun]:
+    """Simulate 16 temperatures from -minT t_min to -maxT t_max in one launch
+    and return one dict per temperature, sorted by T.
+
+    1. Run one LatticeWater launch from start_pdb: 16 MPI processes, -lT spreads them evenly from t_min to t_max,
+       -S steps_per_round, -W rounds.
+    2. Per rank, keep {"temperature", "Cext"}: T from result.json and one Cext per round from statsTable.
+    3. If visualise, record one frame per round (-visualise) and attach "viewer_files" to every run.
+    """
+    print(f"[debug] simulating T {t_min:.3f} .. {t_max:.3f}, {rounds} rounds x {steps_per_round} steps, seed {seed}")
+
+    latticewater_output = run_latticewater(
+        start_pdb, t_min=t_min, t_max=t_max,
+        steps_per_round=steps_per_round, rounds=rounds,
+        process_count=16, seed=seed,  # 16 = LatticeWater's MAX_PROCS
+        frame_interval=steps_per_round if visualise else None,
+        on_progress_callback=on_progress_callback,
+    )
+
+    temperature_runs = []
+
+    for rank in range(16):
+        rank_result_json = latticewater_output.result_json_per_rank[rank]
+        rank_stats_table = latticewater_output.stats_table_per_rank[rank]
+        rank_stats_rows = csv.DictReader(rank_stats_table.splitlines(), delimiter="\t")
+
+        temperature_run = TemperatureRun(
+            temperature=json.loads(rank_result_json)["temperature"],
+            interchain_contacts_per_round=np.array([int(row["Cext"]) for row in rank_stats_rows]),
+        )
+
+        if visualise and latticewater_output.lattice_trajectory_per_rank is not None:
+            rank_trajectory = latticewater_output.lattice_trajectory_per_rank[rank]
+            temperature_run.lattice_viewer_files = {
+                "lattice-trajectory.tsv": rank_trajectory.partition("frame\t1001\n")[0],
+                "statsTable.txt": rank_stats_table,
+                "result.json": rank_result_json,
+            }
+
+        temperature_runs.append(temperature_run)
+
+    return sorted(temperature_runs, key=lambda temperature_run: temperature_run.temperature)
+
+
+def find_representative_temperature(designed_pdb: str) -> RepresentativeTemperature | None:
+    unbound_pdb = unbind_peptide(designed_pdb)
+
+    scan_runs = simulate_temperatures(
+        unbound_pdb, SCAN_T_MIN, SCAN_T_MAX, SCAN_STEPS_PER_ROUND, SCAN_ROUNDS, seed=SCAN_SEED,
+    )
+
+    scan_temperatures = np.array([scan_run.temperature for scan_run in scan_runs])
+    scan_fractions_of_rounds_bound = fraction_of_rounds_bound_per_run(scan_runs)
+    print(f"[debug] scan fractions of rounds bound: {np.round(scan_fractions_of_rounds_bound, 2).tolist()}")
+
+    _, steepest_temperature = steepest_drop_index_and_temperature(scan_temperatures, scan_fractions_of_rounds_bound)
+    print(f"[debug] steepest drop at T = {steepest_temperature:.3f}")
+
+    detail_t_min = steepest_temperature - DETAIL_HALF_WIDTH
+    detail_t_max = steepest_temperature + DETAIL_HALF_WIDTH
+
+    detail_runs = simulate_temperatures(
+        unbound_pdb, detail_t_min, detail_t_max, DETAIL_STEPS_PER_ROUND, DETAIL_ROUNDS, seed=DETAIL_SEED,
+    )
+
+    best_detail_run = run_with_most_binding_cycles(detail_runs)
+
+    if best_detail_run is None:
+        print("[debug] no run completed a bound -> unbound cycle")
+
+        return None
+
+    best_run_cycle_stats = binding_cycle_stats(best_detail_run.interchain_contacts_per_round)
+    print(f"[debug] best T = {best_detail_run.temperature:.3f}: {best_run_cycle_stats.binding_cycle_count} cycles, "
+          f"first contact in round {best_run_cycle_stats.first_contact_round}")
+
+    return RepresentativeTemperature(
+        temperature=best_detail_run.temperature,
+        binding_cycle_count=best_run_cycle_stats.binding_cycle_count,
+        first_contact_round=best_run_cycle_stats.first_contact_round,
+    )
