@@ -50,12 +50,12 @@ def simulate_temperatures(
         on_progress_callback: Callable[[int], None] | None = None,
     ) -> list[TemperatureRun]:
     """Simulate 16 temperatures from -minT t_min to -maxT t_max in one launch
-    and return one dict per temperature, sorted by T.
+    and return one TemperatureRun per temperature, sorted by T.
 
     1. Run one LatticeWater launch from start_pdb: 16 MPI processes, -lT spreads them evenly from t_min to t_max,
        -S steps_per_round, -W rounds.
-    2. Per rank, keep {"temperature", "Cext"}: T from result.json and one Cext per round from statsTable.
-    3. If visualise, record one frame per round (-visualise) and attach "viewer_files" to every run.
+    2. Per rank, keep the temperature from result.json and one Cext per round from statsTable.
+    3. If visualise, record one frame per round (-visualise) and attach lattice_viewer_files to every run.
     """
     print(f"[debug] simulating T {t_min:.3f} .. {t_max:.3f}, {rounds} rounds x {steps_per_round} steps, seed {seed}")
 
