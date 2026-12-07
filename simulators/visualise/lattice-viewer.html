@@ -25,6 +25,8 @@
   .card div { font-size: 12px; color: #6b7785; }
   .card b { font-size: 18px; font-variant-numeric: tabular-nums; }
   #residue { min-height: 1.5em; }
+  #timelineHead { display: flex; justify-content: space-between; font-size: 13px; color: #526071; }
+  #timeline { height: 56px; margin: 4px 0 12px; border-radius: 8px; cursor: default; }
 </style>
 <main>
   <h1>Lattice trajectory</h1>
@@ -35,14 +37,21 @@
     <button id="next" disabled>Next</button>
     <input id="step" type="range" min="0" max="0" value="0" aria-label="Frame" disabled>
     <label><input id="contacts" type="checkbox" checked> Contacts</label>
+    <label>Centre on <select id="centre"></select></label>
     <output id="status" aria-live="polite">Open a lattice-trajectory-N0.tsv or a .pdb, optionally with
       statsTable0.txt, design.out or result.json.</output>
   </div>
+  <section id="contactsOverTime" hidden>
+    <div id="timelineHead"><span>Contacts between chains (Cext) per frame; the line marks this frame</span>
+      <b id="state"></b></div>
+    <canvas id="timeline" aria-label="Contacts between chains for every frame"></canvas>
+  </section>
   <p>Drag to rotate. Scroll to zoom. Squares are strand residues, circles are coil residues.
     Each node is a residue, colored by amino acid (RasMol colors); hover one to see its details.
     Grey lines are bonds. Contacts, residues that touch without being bonded, are dark dashes
     between chains and light dots within a chain. Short colored lines show side-chain direction
-    (hb-lattice only).</p>
+    (hb-lattice only). "Centre on" a chain keeps that chain whole in the middle of the view and
+    draws every other residue at its periodic image nearest to it.</p>
   <p id="legend"></p>
   <section id="numbers" hidden>
     <h2 id="runTitle">result.json</h2>
@@ -68,6 +77,18 @@ const next = document.querySelector("#next");
 const play = document.querySelector("#play");
 const contactsToggle = document.querySelector("#contacts");
 const legend = document.querySelector("#legend");
+const centreSelect = document.querySelector("#centre");
+const timeline = document.querySelector("#timeline");
+const stateLabel = document.querySelector("#state");
+
+// Periodic box size of each simulator (LX = LY = LZ in its Pos.hpp), by result.json's "simulator"
+const BOX = { latticewater: 80, "hb-lattice": 30 };
+const FOLLOW_RADIUS = 4;  // lattice sites shown on each side of the followed chain
+
+// A difference along one axis, taken the short way round the periodic box (unchanged without a box)
+function nearest(difference, box) {
+  return box ? difference - box * Math.round(difference / box) : difference;
+}
 
 // RasMol "amino" colors: similar amino acids share a color (acidic red, basic blue,
 // hydrophobic green, ...). Gly and Ala are darkened to show on white. Names not listed
@@ -165,6 +186,26 @@ function getBounds(trajectory) {
     { low: [-1, -1, -1], high: [1, 1, 1] };
 }
 
+// Where to draw each residue of a frame, and the part of the lattice to show. Centred on a chain:
+// that chain is joined up across the periodic box and put in the middle of a fixed-size view, and
+// every other residue is drawn at its periodic image nearest to it. Otherwise: the stored
+// positions, in a view that fits the whole trajectory.
+function shownPositions(frame) {
+  if (centreSelect.value === "") return { positions: frame.residues.map(r => r.position), view: bounds };
+  const box = BOX[run?.simulator];
+  const followed = frame.residues.filter(r => r.chain === Number(centreSelect.value));
+  const whole = [followed[0].position];
+  for (let i = 1; i < followed.length; i++) {
+    whole.push(followed[i].position.map((value, axis) =>
+      whole[i - 1][axis] + nearest(value - followed[i - 1].position[axis], box)));
+  }
+  const centre = [0, 1, 2].map(axis =>
+    Math.round(whole.reduce((sum, position) => sum + position[axis], 0) / whole.length));
+  const positions = frame.residues.map(r =>
+    r.position.map((value, axis) => centre[axis] + nearest(value - centre[axis], box)));
+  return { positions, view: { low: centre.map(v => v - FOLLOW_RADIUS), high: centre.map(v => v + FOLLOW_RADIUS) } };
+}
+
 function draw() {
   const { width, height } = canvas.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
@@ -174,7 +215,8 @@ function draw() {
   dots = [];
   if (!frames.length) return;
 
-  const { low, high } = bounds;
+  const { positions, view } = shownPositions(frames[index]);
+  const { low, high } = view;
   const center = low.map((value, axis) => (value + high[axis]) / 2);
   const span = Math.hypot(...low.map((value, axis) => high[axis] - value));
   const scale = zoom * Math.min(width, height) * 0.8 / span;
@@ -221,9 +263,9 @@ function draw() {
     ctx.fillText("xyz"[axis], end.x + 4, end.y);
   }
 
-  const entries = frames[index].residues.map(data => ({
-    data, point: project(data.position),
-    tip: project(data.position.map((value, axis) => value + 0.45 * data.spin[axis])),
+  const entries = frames[index].residues.map((data, i) => ({
+    data, position: positions[i], point: project(positions[i]),
+    tip: project(positions[i].map((value, axis) => value + 0.45 * data.spin[axis])),
     residueColor: aaColor(data.aa),
   }));
   // 0 = farthest residue, 1 = nearest residue in this frame
@@ -234,17 +276,18 @@ function draw() {
   // Contacts, counted the way the simulator counts them: two residues on neighbouring lattice
   // sites that are not bonded (bonded = consecutive in the same chain). Between chains that is
   // Cext, within a chain Cint. Every empty neighbouring site is a water site. Neighbours across
-  // a periodic boundary are not found here, the same as for bonds.
+  // a periodic boundary are not found here, the same as for bonds (unless the view is centred on a
+  // chain, which draws neighbouring images next to each other).
   // LatticeWater is built with AGGR (Stats.hpp), so its Cext number leaves out contacts with a
   // threonine. Those contacts still add to Eext and are not water, so they are shown here.
-  const siteIndex = new Map(entries.map((entry, i) => [entry.data.position.join(), i]));
+  const siteIndex = new Map(entries.map((entry, i) => [entry.position.join(), i]));
   const contactPairs = [];
   entries.forEach((a, i) => {
     a.contacts = [];
     a.water = 0;
     for (const axis of [0, 1, 2]) {
       for (const sign of [1, -1]) {
-        const site = a.data.position.map((value, k) => value + (k === axis ? sign : 0));
+        const site = a.position.map((value, k) => value + (k === axis ? sign : 0));
         const j = siteIndex.get(site.join());
         if (j === undefined) {
           a.water++;
@@ -264,8 +307,8 @@ function draw() {
   const items = [];
   for (let i = 1; i < entries.length; i++) {
     const a = entries[i - 1], b = entries[i];
-    const distance = a.data.position.reduce(
-      (sum, value, axis) => sum + Math.abs(value - b.data.position[axis]), 0);
+    const distance = a.position.reduce(
+      (sum, value, axis) => sum + Math.abs(value - b.position[axis]), 0);
     // A bond crossing a periodic boundary would span the box in this view.
     if (a.data.chain === b.data.chain && b.data.number === a.data.number + 1 && distance === 1) {
       // Just behind both of its residues, so their nodes cover the bond's ends
@@ -374,6 +417,39 @@ function frameEvery() {
   return at >= 0 ? Number(run.argv[at + 1]) : 1;
 }
 
+// The stats row for a frame: frame f is the state after step f x frameEvery, and round r ends at
+// step (r + 1) x steps. -1 before the first round ends; the last row without result.json.
+function roundOf(frameNumber) {
+  const steps = run?.steps_per_round;
+  return steps ? Math.min(Math.floor(frameNumber * frameEvery() / steps) - 1, statsRows.length - 1) :
+    statsRows.length - 1;
+}
+
+// Cext for every frame as bars (above zero the chains touch), with a line at the current frame.
+function drawTimeline() {
+  const section = document.querySelector("#contactsOverTime");
+  section.hidden = frames.length < 2 || !statsRows.length || !("Cext" in statsRows[0]);
+  if (section.hidden) return;
+  const { width, height } = timeline.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+  timeline.width = Math.round(width * ratio);
+  timeline.height = Math.round(height * ratio);
+  const g = timeline.getContext("2d");
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const cext = frames.map(frame => statsRows[roundOf(frame.number)]?.Cext ?? 0);
+  const top = Math.max(1, ...cext);
+  const barWidth = width / frames.length;
+  g.fillStyle = "#3b82c4";
+  cext.forEach((value, i) => {
+    const barHeight = value / top * (height - 6);
+    g.fillRect(i * barWidth, height - barHeight, Math.max(barWidth, 1), barHeight);
+  });
+  g.fillStyle = "#e0662f";
+  g.fillRect((index + 0.5) * barWidth - 1, 0, 2, height);
+  stateLabel.textContent = roundOf(frames[index].number) < 0 ? "" :
+    cext[index] > 0 ? `Bound · Cext ${cext[index]}` : "Unbound · Cext 0";
+}
+
 function showNumbers(frameNumber) {
   const section = document.querySelector("#numbers");
   section.hidden = !run && !statsRows.length;
@@ -381,10 +457,8 @@ function showNumbers(frameNumber) {
   const cards = document.querySelector("#statsCards");
   cards.replaceChildren();
   if (!statsRows.length) { title.textContent = ""; return; }
-  // Frame f is the state after step f x frameEvery, so round r ends at step (r + 1) x steps.
   const steps = run?.steps_per_round;
-  const round = steps ? Math.min(Math.floor(frameNumber * frameEvery() / steps) - 1, statsRows.length - 1) :
-    statsRows.length - 1;
+  const round = roundOf(frameNumber);
   if (round < 0) {
     title.textContent = `${statsFile}: no round finished yet`;
     return;
@@ -408,6 +482,7 @@ function showFrame(value) {
   residue.textContent = "";
   showNumbers(frame.number);
   draw();
+  drawTimeline();
 }
 
 function pause() {
@@ -432,6 +507,10 @@ function showFrames(loaded) {
     item.append(dot, aa);
     legend.append(item);
   }
+  // With several chains, follow the last one (the peptide, next to a fixed target)
+  const chains = [...new Set(frames[0].residues.map(r => r.chain))].sort((a, b) => a - b);
+  centreSelect.replaceChildren(new Option("Whole run", ""), ...chains.map(c => new Option(`Chain ${c}`, c)));
+  centreSelect.value = chains.length > 1 ? String(chains.at(-1)) : "";
   showFrame(0);
 }
 
@@ -464,6 +543,7 @@ function showError(error) {
   residue.textContent = "";
   legend.replaceChildren();
   document.querySelector("#numbers").hidden = true;
+  document.querySelector("#contactsOverTime").hidden = true;
   draw();
 }
 
@@ -515,6 +595,7 @@ canvas.onpointermove = event => {
   residue.textContent = hit ? describe(hit) : "";
 };
 contactsToggle.onchange = () => draw();
+centreSelect.onchange = () => draw();
 
 // The hover line: the residue, then what it touches (as found in draw)
 function describe({ data, contacts, water }) {
@@ -538,6 +619,7 @@ canvas.addEventListener("wheel", event => {
   draw();
 }, { passive: false });
 new ResizeObserver(draw).observe(canvas);
+new ResizeObserver(drawTimeline).observe(timeline);
 const embedded = [...document.querySelectorAll("pre[data-name]")]
   .map(pre => ({ name: pre.dataset.name, text: pre.textContent }));
 if (embedded.length) {
