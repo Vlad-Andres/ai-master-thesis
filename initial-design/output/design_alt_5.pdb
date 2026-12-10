@@ -1,0 +1,34 @@
+MODEL 
+LIG
+ATOM      0  CA  HIS A   0        117     123     114   1.00 22.00
+ATOM      1  CA  HIS A   1        120     123     114   1.00 22.00
+ATOM      2  CA  HIS A   2        120     123     117   1.00 22.00
+ATOM      3  CA  HIS A   3        120     126     117   1.00 22.00
+ATOM      4  CA  HIS A   4        120     126     114   1.00 22.00
+ATOM      5  CA  HIS A   5        120     129     114   1.00 22.00
+ATOM      6  CA  HIS A   6        120     129     117   1.00 22.00
+ATOM      7  CA  HIS A   7        120     132     117   1.00 22.00
+ATOM      8  CA  HIS A   8        117     132     117   1.00 22.00
+ATOM      9  CA  HIS A   9        117     132     114   1.00 22.00
+ATOM     10  CA  HIS A  10        114     132     114   1.00 22.00
+ATOM     11  CA  HIS A  11        114     129     114   1.00 22.00
+ATOM     12  CA  HIS A  12        114     126     114   1.00 22.00
+ATOM     13  CA  HIS A  13        114     123     114   1.00 22.00
+ATOM     14  CA  HIS A  14        114     120     114   1.00 22.00
+TER   
+ATOM      0  CA  THR B   0        114     132     117   1.00 22.00
+ATOM      1  CA  SER B   1        114     129     117   1.00 22.00
+ATOM      2  CA  ALA B   2        114     126     117   1.00 22.00
+ATOM      3  CA  ASN B   3        114     123     117   1.00 22.00
+ATOM      4  CA  GLU B   4        114     120     117   1.00 22.00
+ATOM      5  CA  LYS B   5        114     117     117   1.00 22.00
+ATOM      6  CA  GLU B   6        117     117     117   1.00 22.00
+ATOM      7  CA  GLY B   7        117     117     114   1.00 22.00
+ATOM      8  CA  ASP B   8        117     120     114   1.00 22.00
+ATOM      9  CA  ARG B   9        117     120     117   1.00 22.00
+ATOM     10  CA  GLN B  10        117     123     117   1.00 22.00
+ATOM     11  CA  TRP B  11        117     126     117   1.00 22.00
+ATOM     12  CA  ASP B  12        117     126     114   1.00 22.00
+ATOM     13  CA  TYR B  13        117     129     114   1.00 22.00
+ATOM     14  CA  PRO B  14        117     129     117   1.00 22.00
+TER   
