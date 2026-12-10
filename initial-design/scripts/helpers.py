@@ -16,6 +16,30 @@ def straight_footprint(residue_count: int) -> list[LatticeSite2D]:
 def shift_footprint(sites: list[LatticeSite2D], shift_x: int, shift_y: int) -> list[LatticeSite2D]:
     return [(x + shift_x, y + shift_y) for x, y in sites]
 
+def rotate_footprint(sites: list[LatticeSite2D], quarter_turns: int) -> list[LatticeSite2D]:
+    """A footprint turned anticlockwise about (0, 0) by quarter_turns x 90 degrees.
+    A quarter turn maps (x, y) to (-y, x), so every site stays on the lattice."""
+    for _ in range(quarter_turns % 4):
+        sites = [(-y, x) for x, y in sites]
+
+    return sites
+
+
+def join_footprints(*motifs: list[LatticeSite2D]) -> list[LatticeSite2D]:
+    """Motifs joined end to end into one chain, moved so the lower-left corner is at (0, 0).
+    Each motif keeps its shape and orientation; it starts one step past the previous motif's last site,
+    in the direction of its own first step. LatticeWater can't read negative coordinates, hence the move."""
+    sites = list(motifs[0])
+
+    for motif in motifs[1:]:
+        (first_x, first_y), (second_x, second_y) = motif[0], motif[1]
+        last_x, last_y = sites[-1]
+        start_x, start_y = last_x + second_x - first_x, last_y + second_y - first_y
+        sites += shift_footprint(motif, start_x - first_x, start_y - first_y)
+
+    min_x, min_y = min(x for x, _ in sites), min(y for _, y in sites)
+
+    return shift_footprint(sites, -min_x, -min_y)
 
 def centre_footprint_on_target(sites: list[LatticeSite2D], target_sites: list[LatticeSite2D]) -> list[LatticeSite2D]:
     """A footprint moved so its bounding box sits in the middle of the target's.

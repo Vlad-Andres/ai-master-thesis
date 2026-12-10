@@ -1,0 +1,167 @@
+body {
+  margin: 24px;
+  font: 15px system-ui, sans-serif;
+  color: #202832;
+  background: #f6f8fa;
+}
+
+main {
+  max-width: 1000px;
+  margin: auto;
+}
+
+h1 {
+  font-size: 22px;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+#step {
+  flex: 1;
+  min-width: 140px;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: clamp(360px, 65vh, 650px);
+  background: white;
+  border: 1px solid #dde3e9;
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgb(32 40 50 / 8%);
+  cursor: grab;
+  touch-action: none;
+}
+
+canvas:active {
+  cursor: grabbing;
+}
+
+button {
+  padding: 6px 14px;
+  border: 1px solid #cbd2d9;
+  border-radius: 8px;
+  background: white;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+#legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: white;
+  border: 1px solid #dde3e9;
+  font-size: 13px;
+}
+
+.chip i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+#numbers h2 {
+  font-size: 14px;
+  font-weight: 600;
+  color: #526071;
+  margin: 14px 0 6px;
+}
+
+#details {
+  margin: 12px 0;
+}
+
+#details summary {
+  font-size: 14px;
+  font-weight: 600;
+  color: #526071;
+  cursor: pointer;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+}
+
+.card {
+  background: white;
+  border: 1px solid #dde3e9;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+
+.card div {
+  font-size: 12px;
+  color: #6b7785;
+}
+
+.card b {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+#residue {
+  min-height: 1.5em;
+}
+
+#timelineHead {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #526071;
+}
+
+#timeline {
+  height: 56px;
+  margin: 4px 0 12px;
+  border-radius: 8px;
+  cursor: default;
+}
+
+/* Compact: only the 3D view, filling the page, with the hover readout drawn on top of it.
+   On with class="compact" on <html> (open-viewer.sh --compact); used to embed the viewer in notebooks */
+.compact body {
+  margin: 0;
+  overflow: hidden;
+}
+
+.compact main> :not(#view, #residue) {
+  display: none;
+}
+
+.compact #view {
+  box-sizing: border-box;
+  height: 100vh;
+}
+
+.compact #residue {
+  position: fixed;
+  top: 6px;
+  left: 10px;
+  right: 10px;
+  margin: 0;
+  font-size: 11px;
+  pointer-events: none;
+  background: rgb(255 255 255 / 85%);
+}

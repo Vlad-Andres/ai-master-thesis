@@ -17,7 +17,7 @@ simulators/
 ├── structures/                every PDB in use + manifest.yaml (format, chains, which simulator runs it)
 ├── matrices/                  interaction matrices + manifest.yaml (water index, origin)
 ├── configs/                   default run parameters per simulator, read by run.sh
-├── visualise/                 trajectory viewer for both simulators + visualise.sh
+├── visualise/                 trajectory viewer for both simulators (lattice-viewer.html/.css/.js) + visualise.sh
 └── tests/fork_checks.sh       checks that the flags added to the forks change nothing
 ```
 
@@ -207,7 +207,13 @@ visualise/open-viewer.sh <outputs>/design.pdb <outputs>/design.out
 
 `open-viewer.sh` takes a trajectory (`.tsv`) or a structure (`.pdb`), plus any of
 `statsTable*.txt`, `design.out` and `result.json`. The viewer's "Files" button
-accepts the same files.
+accepts the same files. `--compact` (first argument) shows only the 3D view, with
+the hover readout on top of it.
+
+The viewer is three files: `lattice-viewer.html` (the page), `lattice-viewer.css`
+and `lattice-viewer.js`. Opened from `visualise/`, the page loads the other two;
+`open-viewer.sh` writes them into its copy, so that one page works on its own.
+The notebooks in `initial-design/` build the same page with `scripts/viewer.py`.
 
 ## Structures
 

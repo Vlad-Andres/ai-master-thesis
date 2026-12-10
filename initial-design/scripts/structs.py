@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import numpy as np
 
 type LatticeSite2D = tuple[int, int]
+type LatticeSite3D = tuple[int, int, int]
 
 
 @dataclass

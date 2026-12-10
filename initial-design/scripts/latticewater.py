@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from scripts.structs import LatticeSite3D
+
 # The repository's simulators, built with `make build`
 SIMULATORS_DIRECTORY = Path(__file__).resolve().parents[2] / "simulators"
 GRANCAN_EXECUTABLE = SIMULATORS_DIRECTORY / "build/bin/grancan"
@@ -19,6 +21,22 @@ class LatticeWaterOutput:
     result_json_per_rank: list[str]                # result.json (1 process) or result_N{rank}.json
     stats_table_per_rank: list[str]                # statsTable{rank}.txt: a header, then one row per round (-W rows)
     lattice_trajectory_per_rank: list[str] | None  # lattice-trajectory-N{rank}.tsv, only when frame_interval is given
+
+    @property
+    def final_chains(self) -> list[list[tuple[str, LatticeSite3D]]]:
+        """The final structure's chains, each a list of (residue name, lattice site).
+        One residue per ATOM line; the PDB stores 3 x the lattice site, and TER ends a chain."""
+        chains: list[list[tuple[str, LatticeSite3D]]] = [[]]
+
+        for line in self.final_structure_pdb.splitlines():
+            if line.startswith("TER"):
+                chains.append([])
+            elif line.startswith("ATOM"):
+                # Characters 18-20: the residue name; characters 31+: x y z, then occupancy and B-factor
+                x, y, z = (round(float(coordinate) / 3) for coordinate in line[30:].split()[:3])
+                chains[-1].append((line[17:20], (x, y, z)))
+
+        return [chain for chain in chains if chain]  # The last TER leaves an empty chain behind
 
 
 def run_latticewater(

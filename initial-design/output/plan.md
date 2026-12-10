@@ -12,3 +12,5 @@ Changes to discuss during meeting on Tue 8 Dec 2026:
 
 1. Implementation of notebook 2 - find best temperature that facilitates binding-unbinidng cycles
 2. scripts created - modular python scripts combined in a simple pipeline to go from a target throguh the initial design phase
+
+Q1: should we simulate multiple same proteins at once to quantify the equilibrium by counting if the # of proteins unfold -> fold = # fold -> unfold? 

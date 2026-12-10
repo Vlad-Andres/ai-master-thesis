@@ -9,6 +9,7 @@ from scripts.helpers import (
     shift_footprint,
     staircase_footprint,
     straight_footprint,
+    rotate_footprint,
 )
 from scripts.latticewater import AMINO_ACID_MATRIX, GRANCAN_EXECUTABLE
 from scripts.structs import DesignedCandidate, DesignReport, PlanarChain
