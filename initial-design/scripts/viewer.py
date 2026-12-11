@@ -12,6 +12,11 @@ from scripts.latticewater import SIMULATORS_DIRECTORY
 
 VIEWER_DIRECTORY = SIMULATORS_DIRECTORY / "visualise"
 
+# main's max-width in lattice-viewer.css; the full viewer adds its 24 px body margin on each side.
+# Wider than this, the page is only empty background
+COMPACT_VIEWER_WIDTH = 1000
+FULL_VIEWER_WIDTH = 1048
+
 
 def lattice_viewer_page(files: dict[str, str], *, compact: bool = False) -> str:
     """The viewer as one HTML page, with the files ({file name: text}) in it, as open-viewer.sh writes it.
@@ -40,22 +45,25 @@ def lattice_viewer_page(files: dict[str, str], *, compact: bool = False) -> str:
     return page
 
 
-def viewer_iframe(page: str, height: int) -> str:
-    """HTML for one viewer page in an iframe, as wide as the notebook."""
-    return f'<iframe srcdoc="{html.escape(page)}" style="width:100%;height:{height}px;border:0"></iframe>'
+def viewer_iframe(page: str, height: int, width: int) -> str:
+    """HTML for one viewer page in an iframe, centred, width pixels wide, or narrower if the notebook is."""
+    iframe_style = f"display:block;margin:0 auto;width:100%;max-width:{width}px;height:{height}px;border:0"
+
+    return f'<iframe srcdoc="{html.escape(page)}" style="{iframe_style}"></iframe>'
 
 
-def viewer_row(pdbs: dict[str, str], height: int = 900) -> None:
+def viewer_row(pdbs: dict[str, str], height: int = 900, width: int = COMPACT_VIEWER_WIDTH) -> None:
     """Show structures ({label: PDB text}) in one row, each in its own compact viewer under its label."""
     frames = "".join(
-        f'<div style="flex:1;min-width:0"><b>{html.escape(label)}</b>'
-        f"{viewer_iframe(lattice_viewer_page({f'{label}.pdb': pdb}, compact=True), height)}</div>"
+        f'<div style="flex:1;min-width:0;text-align:center"><b>{html.escape(label)}</b>'
+        f"{viewer_iframe(lattice_viewer_page({f'{label}.pdb': pdb}, compact=True), height, width)}</div>"
         for label, pdb in pdbs.items()
     )
+
     display(HTML(f'<div style="display:flex;gap:12px">{frames}</div>'))
 
 
-def full_viewer(files: dict[str, str], height: int) -> None:
+def full_viewer(files: dict[str, str], height: int, width: int = FULL_VIEWER_WIDTH) -> None:
     """Show the whole viewer (controls, contacts timeline and numbers) for one run's files ({file name: text})."""
     # In a <div>: IPython warns about HTML that starts with <iframe>
-    display(HTML(f"<div>{viewer_iframe(lattice_viewer_page(files), height)}</div>"))
+    display(HTML(f"<div>{viewer_iframe(lattice_viewer_page(files), height, width)}</div>"))
