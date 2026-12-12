@@ -1,5 +1,5 @@
 [project]
-name = "initial-design"
+name = "peptide-al"
 version = "0.1.0"
 requires-python = ">=3.13"
 dependencies = [
@@ -7,16 +7,24 @@ dependencies = [
     "numpy>=2.5.5",
 ]
 
+[project.scripts]
+peptide-al = "peptide_al.pipeline:main"
+
+[build-system]
+requires = ["uv_build>=0.10.6,<0.11"]
+build-backend = "uv_build"
+
 [dependency-groups]
 dev = [
     "ipykernel>=7.4.0",
+    "mypy>=2.4.1",
     "ruff>=0.17.6",
 ]
 
 [tool.ruff]
 line-length = 120
 target-version = "py313"
-include = ["scripts/**/*.py"]
+include = ["src/**/*.py"]
 
 [tool.ruff.lint]
 select = [
@@ -49,3 +57,12 @@ ignore = [
 
 [tool.ruff.lint.pylint]
 max-args = 9  # run_latticewater: 6 simulator settings + 3 keyword-only options
+
+[tool.mypy]
+files = ["src"]
+python_version = "3.13"
+strict = true
+
+[[tool.mypy.overrides]]
+module = "peptide_al.viewer"
+disallow_untyped_calls = false  # IPython's display and HTML have no type annotations

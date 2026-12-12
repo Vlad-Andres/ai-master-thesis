@@ -8,7 +8,7 @@ import html
 
 from IPython.display import HTML, display
 
-from scripts.latticewater import SIMULATORS_DIRECTORY
+from peptide_al.paths import SIMULATORS_DIRECTORY
 
 VIEWER_DIRECTORY = SIMULATORS_DIRECTORY / "visualise"
 

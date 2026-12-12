@@ -6,10 +6,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from scripts.structs import LatticeSite3D
+from peptide_al.paths import SIMULATORS_DIRECTORY
+from peptide_al.structs import LatticeSite3D
 
 # The repository's simulators, built with `make build`
-SIMULATORS_DIRECTORY = Path(__file__).resolve().parents[2] / "simulators"
 GRANCAN_EXECUTABLE = SIMULATORS_DIRECTORY / "build/bin/grancan"
 AMINO_ACID_MATRIX = SIMULATORS_DIRECTORY / "matrices/Psol_Cb_4NB_2.txt"
 
