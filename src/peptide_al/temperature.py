@@ -4,14 +4,14 @@ from collections.abc import Callable
 
 import numpy as np
 
-from scripts.helpers import (
+from peptide_al.binding import (
     binding_cycle_stats,
     fraction_of_rounds_bound_per_run,
     run_with_most_binding_cycles,
     steepest_drop_index_and_temperature,
 )
-from scripts.latticewater import run_latticewater
-from scripts.structs import RepresentativeTemperature, TemperatureRun
+from peptide_al.latticewater import run_latticewater
+from peptide_al.structs import RepresentativeTemperature, TemperatureRun
 
 UNBOUND_PHASE_STEPS = 1_000_000
 SCAN_T_MIN, SCAN_T_MAX = 0.05, 0.5  # 16 evenly spaced temperatures between these

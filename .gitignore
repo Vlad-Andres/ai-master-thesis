@@ -3,4 +3,7 @@
 docs/superpowers/
 .idea/
 .claude/
-initial-design/uv.lock
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+runs/

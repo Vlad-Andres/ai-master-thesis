@@ -3,16 +3,15 @@ import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
-from scripts.helpers import (
+from peptide_al.footprints import (
     centre_footprint_on_target,
     planar_chain_pdb_lines,
     shift_footprint,
     staircase_footprint,
     straight_footprint,
-    rotate_footprint,
 )
-from scripts.latticewater import AMINO_ACID_MATRIX, GRANCAN_EXECUTABLE
-from scripts.structs import DesignedCandidate, DesignReport, PlanarChain
+from peptide_al.latticewater import AMINO_ACID_MATRIX, GRANCAN_EXECUTABLE
+from peptide_al.structs import DesignedCandidate, DesignReport, PlanarChain
 
 N_BEST_DESIGNS = 5
 DESIGN_SEEDS = [42, 43, 44, 45, 46]  # 5 iterations

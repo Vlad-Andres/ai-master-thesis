@@ -3,8 +3,8 @@
 Writes design_1.pdb ... design_N.pdb and results.json (one entry per design, updated after each one)
 to the output folder.
 
-Usage, from initial-design:
-    uv run python -m scripts.pipeline target.pdb output/pipeline
+Usage, from anywhere in the repository:
+    uv run peptide-al data/targets/target.pdb runs/pipeline
 """
 
 import argparse
@@ -12,9 +12,9 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from scripts.design import DESIGN_SEEDS, N_BEST_DESIGNS, design_best_candidates_for_target, save_design_pdbs
-from scripts.structs import InitialDesignResult
-from scripts.temperature import find_representative_temperature
+from peptide_al.design import DESIGN_SEEDS, N_BEST_DESIGNS, design_best_candidates_for_target, save_design_pdbs
+from peptide_al.structs import InitialDesignResult
+from peptide_al.temperature import find_representative_temperature
 
 
 def run_initial_design_pipeline(
@@ -49,7 +49,7 @@ def run_initial_design_pipeline(
     return results
 
 
-if __name__ == "__main__":
+def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("target", type=Path, help="target PDB: one planar chain (chain A)")
     parser.add_argument("output", type=Path, help="folder for design_*.pdb and results.json")
@@ -75,3 +75,7 @@ if __name__ == "__main__":
         arguments.n_best
     ):
         print(result)
+
+
+if __name__ == "__main__":
+    main()

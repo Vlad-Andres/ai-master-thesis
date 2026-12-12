@@ -213,7 +213,7 @@ the hover readout on top of it.
 The viewer is three files: `lattice-viewer.html` (the page), `lattice-viewer.css`
 and `lattice-viewer.js`. Opened from `visualise/`, the page loads the other two;
 `open-viewer.sh` writes them into its copy, so that one page works on its own.
-The notebooks in `initial-design/` build the same page with `scripts/viewer.py`.
+The notebooks in `notebooks/` build the same page with `src/peptide_al/viewer.py`.
 
 ## Structures
 

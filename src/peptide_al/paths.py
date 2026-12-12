@@ -1,0 +1,7 @@
+from pathlib import Path
+
+REPOSITORY_DIRECTORY = Path(__file__).resolve().parents[2]
+SIMULATORS_DIRECTORY = REPOSITORY_DIRECTORY / "simulators"
+TARGETS_DIRECTORY = REPOSITORY_DIRECTORY / "data/targets"
+DESIGNS_DIRECTORY = REPOSITORY_DIRECTORY / "results/designs"
+RUNS_DIRECTORY = REPOSITORY_DIRECTORY / "runs"
