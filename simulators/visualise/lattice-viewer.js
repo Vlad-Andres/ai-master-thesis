@@ -502,6 +502,22 @@ file.addEventListener("change", async () => {
 previous.onclick = () => { pause(); showFrame(index - 1); };
 next.onclick = () => { pause(); showFrame(index + 1); };
 step.oninput = () => { pause(); showFrame(Number(step.value)); };
+
+// Click or drag on the timeline to go to the frame under the pointer
+function showFrameAtTimeline(event) {
+  const box = timeline.getBoundingClientRect();
+  const frameIndex = Math.floor((event.clientX - box.left) / box.width * frames.length);
+  const clampedIndex = Math.max(0, Math.min(frames.length - 1, frameIndex));
+  if (clampedIndex !== index) showFrame(clampedIndex);
+}
+timeline.onpointerdown = event => {
+  pause();
+  timeline.setPointerCapture(event.pointerId);
+  showFrameAtTimeline(event);
+};
+timeline.onpointermove = event => {
+  if (timeline.hasPointerCapture(event.pointerId)) showFrameAtTimeline(event);
+};
 play.onclick = () => {
   if (timer !== undefined) {
     pause();

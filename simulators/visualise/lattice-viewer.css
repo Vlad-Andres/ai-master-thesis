@@ -136,7 +136,8 @@ button:disabled {
   height: 56px;
   margin: 4px 0 12px;
   border-radius: 8px;
-  cursor: default;
+  cursor: ew-resize;
+  touch-action: none;
 }
 
 /* Compact: only the 3D view, filling the page, with the hover readout drawn on top of it.
