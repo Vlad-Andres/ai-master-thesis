@@ -67,3 +67,15 @@ def full_viewer(files: dict[str, str], height: int, width: int = FULL_VIEWER_WID
     """Show the whole viewer (controls, contacts timeline and numbers) for one run's files ({file name: text})."""
     # In a <div>: IPython warns about HTML that starts with <iframe>
     display(HTML(f"<div>{viewer_iframe(lattice_viewer_page(files), height, width)}</div>"))
+
+
+def full_viewer_row(files_by_label: dict[str, dict[str, str]], height: int, min_column_width: int = 360) -> None:
+    """Show the whole viewer for several runs ({label: {file name: text}}) in one row, each under its label.
+    When the columns would get narrower than min_column_width pixels, the row scrolls sideways instead."""
+    columns = "".join(
+        f'<div style="flex:1 0 {min_column_width}px;min-width:0;text-align:center"><b>{html.escape(label)}</b>'
+        f"{viewer_iframe(lattice_viewer_page(files), height, FULL_VIEWER_WIDTH)}</div>"
+        for label, files in files_by_label.items()
+    )
+
+    display(HTML(f'<div style="display:flex;gap:12px;overflow-x:auto">{columns}</div>'))
