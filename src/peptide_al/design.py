@@ -136,13 +136,13 @@ def read_design_report(design_out_text: str) -> DesignReport:
 
     return DesignReport(
         designed_sequence=designed_sequence,
-        internal_energy=stat_values_by_name["Eint"],
-        interchain_energy=stat_values_by_name["Eext"],
-        solvation_energy=stat_values_by_name["Esol"],
-        total_energy=stat_values_by_name["Etot"],
-        internal_contacts=stat_values_by_name["Cint"],
-        interchain_contacts=stat_values_by_name["Cext"],
-        total_contacts=stat_values_by_name["Ctot"]
+        eint=stat_values_by_name["Eint"],
+        eext=stat_values_by_name["Eext"],
+        esol=stat_values_by_name["Esol"],
+        etot=stat_values_by_name["Etot"],
+        cint=stat_values_by_name["Cint"],
+        cext=stat_values_by_name["Cext"],
+        ctot=stat_values_by_name["Ctot"]
     )
 
 
@@ -163,8 +163,8 @@ def design_every_candidate_with_every_seed(
 
             design_report = read_design_report(design_out_text)
             sequence_text = " ".join(design_report.designed_sequence)
-            total_energy, interchain_contacts = design_report.total_energy, design_report.interchain_contacts
-            print(f"[debug]   -> {sequence_text}  Etot {total_energy}  Cext {interchain_contacts}")
+            etot, cext = design_report.etot, design_report.cext
+            print(f"[debug]   -> {sequence_text}  Etot {etot}  Cext {cext}")
 
             designed_candidate = DesignedCandidate(
                 **asdict(design_report),
@@ -177,9 +177,9 @@ def design_every_candidate_with_every_seed(
     return designed_candidates
 
 
-def sort_designs_by_lowest_total_energy(designs: list[DesignedCandidate]) -> list[DesignedCandidate]:
+def sort_designs_by_lowest_etot(designs: list[DesignedCandidate]) -> list[DesignedCandidate]:
     # sorted() is stable, so designs that tie keep candidate-then-seed order
-    return sorted(designs, key=lambda design: design.total_energy)
+    return sorted(designs, key=lambda design: design.etot)
 
 
 def save_design_pdbs(designs: list[DesignedCandidate], output_folder: str | Path) -> list[Path]:
@@ -191,7 +191,7 @@ def save_design_pdbs(designs: list[DesignedCandidate], output_folder: str | Path
     for rank, design in enumerate(designs, 1):
         pdb_path = output_folder / f"design_{rank}.pdb"
         pdb_path.write_text(design.pair_pdb)
-        print(f"[debug] saved {pdb_path} (Etot {design.total_energy})")
+        print(f"[debug] saved {pdb_path} (Etot {design.etot})")
 
         pdb_paths.append(pdb_path)
 
@@ -212,8 +212,8 @@ def design_best_candidates_for_target(
 
     designs = design_every_candidate_with_every_seed(target, candidates, design_seeds)
 
-    best_designs = sort_designs_by_lowest_total_energy(designs)[:n_best_designs]
-    best_total_energies = [best_design.total_energy for best_design in best_designs]
-    print(f"[debug] kept the best {len(best_designs)}, Etot: {best_total_energies}")
+    best_designs = sort_designs_by_lowest_etot(designs)[:n_best_designs]
+    best_etots = [best_design.etot for best_design in best_designs]
+    print(f"[debug] kept the best {len(best_designs)}, Etot: {best_etots}")
 
     return best_designs

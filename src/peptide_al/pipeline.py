@@ -38,7 +38,7 @@ def run_initial_design_pipeline(
         result = InitialDesignResult(
             design_name=pdb_path.stem,
             designed_sequence=design.designed_sequence,
-            total_energy=design.total_energy,
+            etot=design.etot,
             representative_temperature=find_representative_temperature(design.pair_pdb)
         )
         results.append(result)

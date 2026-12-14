@@ -92,7 +92,7 @@ def simulate_temperatures(
 
         temperature_run = TemperatureRun(
             temperature=json.loads(rank_result_json)["temperature"],
-            interchain_contacts_per_round=np.array([int(row["Cext"]) for row in rank_stats_rows])
+            cext_per_round=np.array([int(row["Cext"]) for row in rank_stats_rows])
         )
 
         if visualise and latticewater_output.lattice_trajectory_per_rank is not None:
@@ -148,7 +148,7 @@ def scan_temperatures_with_swaps(
     temperature_runs = [
         TemperatureRun(
             temperature=1 / float(beta),  # The T column has only 2 decimals; beta = 1 / T has more
-            interchain_contacts_per_round=np.array(
+            cext_per_round=np.array(
                 [int(row["Cext"]) for row in sorted(stats_rows, key=lambda stats_row: int(stats_row["step"]))]
             )
         )
@@ -196,7 +196,7 @@ def find_representative_temperature(designed_pdb: str) -> RepresentativeTemperat
 
         return None
 
-    best_run_cycle_stats = binding_cycle_stats(best_detail_run.interchain_contacts_per_round)
+    best_run_cycle_stats = binding_cycle_stats(best_detail_run.cext_per_round)
     best_temperature = best_detail_run.temperature
     cycle_count = best_run_cycle_stats.binding_cycle_count
     first_contact_round = best_run_cycle_stats.first_contact_round

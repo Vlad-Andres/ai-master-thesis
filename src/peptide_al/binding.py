@@ -5,7 +5,7 @@ from peptide_al.structs import BindingCycleStats, TemperatureRun
 
 # fraction of rounds with at least one target-candidate exterior contact
 def fraction_of_rounds_bound_per_run(runs: list[TemperatureRun]) -> np.ndarray:
-    return np.array([np.mean(run.interchain_contacts_per_round > 0) for run in runs])
+    return np.array([np.mean(run.cext_per_round > 0) for run in runs])
 
 
 def steepest_drop_index_and_temperature(
@@ -19,8 +19,8 @@ def steepest_drop_index_and_temperature(
     return steepest_index, float(steepest_temperature)
 
 
-def binding_cycle_stats(interchain_contacts_per_round: np.ndarray) -> BindingCycleStats:
-    is_bound_per_round = interchain_contacts_per_round > 0
+def binding_cycle_stats(cext_per_round: np.ndarray) -> BindingCycleStats:
+    is_bound_per_round = cext_per_round > 0
 
     contact_rounds = np.flatnonzero(is_bound_per_round)
     first_contact_round = int(contact_rounds[0]) if contact_rounds.size else None
@@ -38,7 +38,7 @@ def run_with_most_binding_cycles(runs: list[TemperatureRun]) -> TemperatureRun |
     most_binding_cycles, most_binding_cycles_run = 0, None
 
     for run in runs:
-        binding_cycle_count = binding_cycle_stats(run.interchain_contacts_per_round).binding_cycle_count
+        binding_cycle_count = binding_cycle_stats(run.cext_per_round).binding_cycle_count
 
         if binding_cycle_count > most_binding_cycles:
             most_binding_cycles, most_binding_cycles_run = binding_cycle_count, run

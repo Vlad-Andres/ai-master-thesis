@@ -15,13 +15,13 @@ class PlanarChain:
 @dataclass
 class DesignReport:
     designed_sequence: list[str]
-    internal_energy: int      # Eint
-    interchain_energy: int    # Eext
-    solvation_energy: int     # Esol
-    total_energy: int         # Etot
-    internal_contacts: int    # Cint
-    interchain_contacts: int  # Cext
-    total_contacts: int       # Ctot
+    eint: int  # Within-chain contact energy
+    eext: int  # Interchain contact energy: negative for a favourable interface
+    esol: int  # Solvation energy
+    etot: int  # Eint + Eext + Esol
+    cint: int  # Within-chain contacts
+    cext: int  # Interchain contacts
+    ctot: int  # Cint + Cext
 
 
 @dataclass
@@ -34,7 +34,7 @@ class DesignedCandidate(DesignReport):
 @dataclass
 class TemperatureRun:
     temperature: float
-    interchain_contacts_per_round: np.ndarray  # One Cext per round (-W rows in statsTable)
+    cext_per_round: np.ndarray  # One Cext per round (-W rows in statsTable)
     lattice_viewer_files: dict[str, str] | None = None
 
 
@@ -56,5 +56,5 @@ class RepresentativeTemperature:
 class InitialDesignResult:
     design_name: str
     designed_sequence: list[str]
-    total_energy: int
+    etot: int
     representative_temperature: RepresentativeTemperature | None
