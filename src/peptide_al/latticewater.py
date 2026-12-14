@@ -1,3 +1,4 @@
+import csv
 import shlex
 import subprocess
 import tempfile
@@ -17,10 +18,25 @@ AMINO_ACID_MATRIX = SIMULATORS_DIRECTORY / "matrices/Psol_Cb_4NB_2.txt"
 @dataclass
 class LatticeWaterOutput:
     """Raw text of the files LatticeWater result. One entry per MPI process, indexed by rank."""
-    final_structure_pdb: str                       # outN0.pdb: final structure of rank 0
+    final_structure_pdb_per_rank: list[str]        # outN{rank}.pdb: final structure of each rank
     result_json_per_rank: list[str]                # result.json (1 process) or result_N{rank}.json
     stats_table_per_rank: list[str]                # statsTable{rank}.txt: a header, then one row per round (-W rows)
     lattice_trajectory_per_rank: list[str] | None  # lattice-trajectory-N{rank}.tsv, only when frame_interval is given
+
+    @property
+    def final_structure_pdb(self) -> str:
+        return self.final_structure_pdb_per_rank[0]
+
+    @property
+    def lowest_temperature_rank(self) -> int:
+        """The rank that ran the lowest temperature in the last round. Without swaps that never changes;
+        with swaps the temperatures move between ranks, and each stats table's last row has its rank's beta."""
+        last_round_betas = [
+            float(list(csv.DictReader(stats_table.splitlines(), delimiter="\t"))[-1]["beta"])
+            for stats_table in self.stats_table_per_rank
+        ]
+
+        return last_round_betas.index(max(last_round_betas))  # beta = 1 / T: the highest beta is the lowest T
 
     @property
     def final_chains(self) -> list[list[tuple[str, LatticeSite3D]]]:
@@ -49,10 +65,13 @@ def run_latticewater(
         *,
         process_count: int = 1,
         frame_interval: int | None = None,
+        swap_temperatures: bool = False,
         on_progress_callback: Callable[[int], None] | None = None,
     ) -> LatticeWaterOutput:
     """Run LatticeWater in a temporary folder and return its output files.
 
+    swap_temperatures: let neighbouring temperatures swap replicas after every round (parallel tempering);
+    without it every process keeps its temperature (-noSwap).
     on_progress_callback: optional function called about once a second while the simulator runs,
     with one argument, the number of rounds finished so far.
     """
@@ -65,9 +84,12 @@ def run_latticewater(
             "-i", "input.pdb", "-NewPotential",
             "-aa", AMINO_ACID_MATRIX,
             "-indxWater", "20",
-            "-minT", str(t_min), "-maxT", str(t_max), "-lT", "-noSwap",
+            "-minT", str(t_min), "-maxT", str(t_max), "-lT",
             "-S", str(steps_per_round), "-W", str(rounds), "-seed", str(seed), "-resultJson", "result.json",
         ]
+
+        if not swap_temperatures:
+            simulator_command += ["-noSwap"]
 
         if frame_interval is not None:
             simulator_command += ["-visualise", "-frameEvery", str(frame_interval)]
@@ -116,7 +138,7 @@ def run_latticewater(
             lattice_trajectory_per_rank = [read_output_file(f"lattice-trajectory-N{rank}.tsv") for rank in ranks]
 
         return LatticeWaterOutput(
-            final_structure_pdb=read_output_file("outN0.pdb"),
+            final_structure_pdb_per_rank=[read_output_file(f"outN{rank}.pdb") for rank in ranks],
             result_json_per_rank=[read_output_file(name) for name in result_json_names],
             stats_table_per_rank=[read_output_file(f"statsTable{rank}.txt") for rank in ranks],
             lattice_trajectory_per_rank=lattice_trajectory_per_rank

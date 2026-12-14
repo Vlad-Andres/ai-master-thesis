@@ -108,10 +108,60 @@ def simulate_temperatures(
     return sorted(temperature_runs, key=lambda temperature_run: temperature_run.temperature)
 
 
+def scan_temperatures_with_swaps(
+        start_pdb: str,
+        t_min: float,
+        t_max: float,
+        steps_per_round: int,
+        rounds: int,
+        seed: int,
+        *,
+        on_progress_callback: Callable[[int], None] | None = None,
+    ) -> list[TemperatureRun]:
+    """Like simulate_temperatures, but with parallel tempering: neighbouring temperatures swap replicas after
+    every round, so each temperature samples its equilibrium mix of bound and unbound, whatever the start.
+
+    A rank's replica changes temperature at every accepted swap, so the stats table rows of all ranks are
+    regrouped by their beta column: each temperature gets one Cext per round, from whichever replica held it.
+    The Cext series are no longer one trajectory each, so they suit the bound fraction, not cycle counts.
+    """
+    print(f"[debug] simulating T {t_min:.3f} .. {t_max:.3f} with swaps, {rounds} rounds x {steps_per_round} steps")
+
+    latticewater_output = run_latticewater(
+        start_pdb,
+        t_min=t_min,
+        t_max=t_max,
+        steps_per_round=steps_per_round,
+        rounds=rounds,
+        seed=seed,
+        process_count=LATTICEWATER_PROCESS_COUNT,
+        swap_temperatures=True,
+        on_progress_callback=on_progress_callback
+    )
+
+    stats_rows_by_beta: dict[str, list[dict[str, str]]] = {}
+
+    for rank_stats_table in latticewater_output.stats_table_per_rank:
+        for stats_row in csv.DictReader(rank_stats_table.splitlines(), delimiter="\t"):
+            stats_rows_by_beta.setdefault(stats_row["beta"], []).append(stats_row)
+
+    temperature_runs = [
+        TemperatureRun(
+            temperature=1 / float(beta),  # The T column has only 2 decimals; beta = 1 / T has more
+            interchain_contacts_per_round=np.array(
+                [int(row["Cext"]) for row in sorted(stats_rows, key=lambda stats_row: int(stats_row["step"]))]
+            )
+        )
+        for beta, stats_rows in stats_rows_by_beta.items()
+    ]
+
+    return sorted(temperature_runs, key=lambda temperature_run: temperature_run.temperature)
+
+
 def find_representative_temperature(designed_pdb: str) -> RepresentativeTemperature | None:
     unbound_pdb = unbind_peptide(designed_pdb)
 
-    scan_runs = simulate_temperatures(
+    scan_runs = scan_temperatures_with_swaps(
         unbound_pdb,
         SCAN_T_MIN,
         SCAN_T_MAX,
