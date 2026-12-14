@@ -36,6 +36,33 @@ make test
 
 To use a cmake that isn't on PATH, pass `CMAKE=/path/to/cmake`.
 
+### On cs03
+
+cs03 (Alma Linux, 64 cores) has no MPI and no cmake, and `dnf` needs root. Install
+both into your home folder instead. From the repository root:
+
+```bash
+uv sync                                          # .venv for src/ and the notebooks
+uv tool install cmake && uv tool update-shell    # cmake in ~/.local/bin
+"${SHELL}" <(curl -L micro.mamba.pm/install.sh)  # press Enter at every prompt
+source ~/.bashrc
+micromamba create -n mpi -c conda-forge openmpi openmpi-mpicxx cxx-compiler
+echo 'micromamba activate mpi' >> ~/.bashrc      # MPI on PATH in every shell, VS Code included
+mkdir -p /scratch/$USER/tmp
+echo 'export TMPDIR=/scratch/$USER/tmp' >> ~/.bashrc  # / and /tmp hold only ~50 GB
+source ~/.bashrc
+
+cp .env.example .env                             # set both counts to 32 (64 physical cores, shared)
+git submodule update --init
+cd simulators
+make build
+make test
+```
+
+Notebooks: in VS Code over SSH, install the Python and Jupyter extensions on cs03, then
+pick `.venv/bin/python` as the kernel. Long runs go through SLURM (queue `gpua6000`),
+with `micromamba activate mpi` in the job script.
+
 ## Running
 
 Exmaple:
