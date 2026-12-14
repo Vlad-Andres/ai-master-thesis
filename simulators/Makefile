@@ -13,6 +13,10 @@ CMAKE ?= cmake
 BUILD_DIR ?= build
 JOBS ?= $(shell getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)
 
+# LATTICEWATER_MAX_PROCS comes from the repository's .env, 16 without one
+-include ../.env
+LATTICEWATER_MAX_PROCS ?= 16
+
 export SEED STEPS ROUNDS TEMPERATURE MATRIX WATER_INDEX OUT NP TMIN TMAX MPIRUN
 
 .PHONY: update build run visualise test clean
@@ -23,7 +27,7 @@ update:
 
 build:
 	@command -v "$(CMAKE)" >/dev/null || { echo "cmake not found: install it (brew install cmake / apt install cmake) or pass CMAKE=/path/to/cmake"; exit 127; }
-	"$(CMAKE)" -S . -B "$(BUILD_DIR)"
+	"$(CMAKE)" -S . -B "$(BUILD_DIR)" -DLATTICEWATER_MAX_PROCS=$(LATTICEWATER_MAX_PROCS)
 	"$(CMAKE)" --build "$(BUILD_DIR)" -j $(JOBS)
 
 run:

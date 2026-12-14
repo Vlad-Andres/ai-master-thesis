@@ -1,8 +1,10 @@
 import csv
 import json
+import os
 from collections.abc import Callable
 
 import numpy as np
+from dotenv import load_dotenv
 
 from peptide_al.binding import (
     binding_cycle_stats,
@@ -11,16 +13,21 @@ from peptide_al.binding import (
     steepest_drop_index_and_temperature,
 )
 from peptide_al.latticewater import run_latticewater
+from peptide_al.paths import ENV_FILE
 from peptide_al.structs import RepresentativeTemperature, TemperatureRun
 
 UNBOUND_PHASE_STEPS = 1_000_000
-SCAN_T_MIN, SCAN_T_MAX = 0.05, 0.5  # 16 evenly spaced temperatures between these
+SCAN_T_MIN, SCAN_T_MAX = 0.1, 0.7  # LATTICEWATER_PROCESS_COUNT evenly spaced temperatures between these
 SCAN_STEPS_PER_ROUND = 100_000
 SCAN_ROUNDS = 1_000  # total => 100 000 000 MC operations
 DETAIL_HALF_WIDTH = 0.04  # Detailed temperatures span the steepest drop ± this
 DETAIL_STEPS_PER_ROUND = 100_000
 DETAIL_ROUNDS = 1_000
 SCAN_SEED, DETAIL_SEED = 1, 101
+
+# One temperature per process; set per machine in .env (at most LATTICEWATER_MAX_PROCS)
+load_dotenv(ENV_FILE)
+LATTICEWATER_PROCESS_COUNT = int(os.environ.get("LATTICEWATER_PROCESS_COUNT", "16"))
 
 
 def unbind_peptide(designed_pdb: str, unbinding_steps: int = UNBOUND_PHASE_STEPS, seed: int = 1) -> str:
@@ -54,11 +61,11 @@ def simulate_temperatures(
         visualise: bool = False,
         on_progress_callback: Callable[[int], None] | None = None,
     ) -> list[TemperatureRun]:
-    """Simulate 16 temperatures from -minT t_min to -maxT t_max in one launch
+    """Simulate LATTICEWATER_PROCESS_COUNT temperatures from -minT t_min to -maxT t_max in one launch
     and return one TemperatureRun per temperature, sorted by T.
 
-    1. Run one LatticeWater launch from start_pdb: 16 MPI processes, -lT spreads them evenly from t_min to t_max,
-       -S steps_per_round, -W rounds.
+    1. Run one LatticeWater launch from start_pdb: LATTICEWATER_PROCESS_COUNT MPI processes, -lT spreads them evenly
+       from t_min to t_max, -S steps_per_round, -W rounds.
     2. Per rank, keep the temperature from result.json and one Cext per round from statsTable.
     3. If visualise, record one frame per round (-visualise) and attach lattice_viewer_files to every run.
     """
@@ -71,14 +78,14 @@ def simulate_temperatures(
         steps_per_round=steps_per_round,
         rounds=rounds,
         seed=seed,
-        process_count=16,  # 16 = LatticeWater's MAX_PROCS
+        process_count=LATTICEWATER_PROCESS_COUNT,
         frame_interval=steps_per_round if visualise else None,
         on_progress_callback=on_progress_callback
     )
 
     temperature_runs = []
 
-    for rank in range(16):
+    for rank in range(LATTICEWATER_PROCESS_COUNT):
         rank_result_json = latticewater_output.result_json_per_rank[rank]
         rank_stats_table = latticewater_output.stats_table_per_rank[rank]
         rank_stats_rows = csv.DictReader(rank_stats_table.splitlines(), delimiter="\t")
