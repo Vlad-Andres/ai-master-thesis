@@ -30,7 +30,7 @@ DETAIL_ROUNDS = 1_000
 SCAN_SEED, DETAIL_SEED = 1, 101
 NATIVE_SEARCH_SEEDS = [1, 2, 3]  # One native-state search per seed, over the scan's temperatures
 NATIVE_SEARCH_STEPS_PER_ROUND = 100_000
-NATIVE_SEARCH_ROUNDS = 100
+NATIVE_SEARCH_ROUNDS = 100 # TODO: increase this to 1000 on remote server to exclude non-convergency
 
 
 def unbind_peptide(designed_pdb: str, unbinding_steps: int = UNBOUND_PHASE_STEPS, seed: int = 1) -> str:
@@ -173,7 +173,7 @@ def scan_temperatures_with_swaps(
     return sorted(temperature_runs, key=lambda temperature_run: temperature_run.temperature)
 
 
-def designed_pose_etot(designed_pdb: str) -> int:
+def designed_structure_etot(designed_pdb: str) -> int:
     """Etot of a structure, solvation included: a run of 0 steps, whose one statsTable row is the start itself."""
     zero_step_output = run_latticewater(designed_pdb, t_min=0.1, t_max=0.1, steps_per_round=0, rounds=1, seed=1)
     start_stats_row = next(csv.DictReader(zero_step_output.stats_table_per_rank[0].splitlines(), delimiter="\t"))
@@ -193,8 +193,8 @@ def search_native_bound_state(
     seeds find the same bound state. The native bound state is the lowest-Etot structure of all the runs found,
     final or lower-energy (NativeSearchResult.native_structure).
 
-    The designed pose is the runs' -native reference with -findLowestE, so every rank also saves the lowest-energy
-    structure it found below the designed pose's energy: LatticeWater's own check of whether the design is the
+    The designed structure is the runs' -native reference with -findLowestE, so every rank also saves the lowest-energy
+    structure it found below the designed structure's energy: LatticeWater's own check of whether the design is the
     lowest-energy state."""
     lowest_temperature_structures = []
     lower_energy_structures = []
@@ -231,7 +231,7 @@ def search_native_bound_state(
 
     return NativeSearchResult(
         lowest_temperature_structures=sorted(lowest_temperature_structures, key=lambda structure: structure.etot),
-        designed_etot=designed_pose_etot(designed_pdb),
+        designed_etot=designed_structure_etot(designed_pdb),
         lower_energy_structures=sorted(lower_energy_structures, key=lambda structure: structure.etot)
     )
 

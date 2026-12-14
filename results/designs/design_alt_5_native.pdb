@@ -1,0 +1,33 @@
+MODEL 
+ATOM      0  CA  GLN A   0         48     111      87   1.00 22.00
+ATOM      1  CA  GLY A   1         48     111      84   1.00 22.00
+ATOM      2  CA  ARG A   2         51     111      84   1.00 22.00
+ATOM      3  CA  PRO A   3         51     108      84   1.00 22.00
+ATOM      4  CA  ALA A   4         51     105      84   1.00 22.00
+ATOM      5  CA  GLN A   5         51     105      87   1.00 22.00
+ATOM      6  CA  MET A   6         51     108      87   1.00 22.00
+ATOM      7  CA  ASP A   7         54     108      87   1.00 22.00
+ATOM      8  CA  SER A   8         54     108      90   1.00 22.00
+ATOM      9  CA  ASN A   9         51     108      90   1.00 22.00
+ATOM     10  CA  HIS A  10         51     111      90   1.00 22.00
+ATOM     11  CA  SER A  11         51     111      93   1.00 22.00
+ATOM     12  CA  LYS A  12         51     114      93   1.00 22.00
+ATOM     13  CA  GLU A  13         51     114      90   1.00 22.00
+ATOM     14  CA  THR A  14         48     114      90   1.00 22.00
+TER   
+ATOM      0  CA  ASP B   0         54     111      84   1.00 22.00
+ATOM      1  CA  LYS B   1         54     114      84   1.00 22.00
+ATOM      2  CA  GLU B   2         51     114      84   1.00 22.00
+ATOM      3  CA  GLY B   3         48     114      84   1.00 22.00
+ATOM      4  CA  THR B   4         48     114      87   1.00 22.00
+ATOM      5  CA  LYS B   5         51     114      87   1.00 22.00
+ATOM      6  CA  TRP B   6         51     111      87   1.00 22.00
+ATOM      7  CA  TYR B   7         54     111      87   1.00 22.00
+ATOM      8  CA  GLU B   8         54     114      87   1.00 22.00
+ATOM      9  CA  ALA B   9         57     114      87   1.00 22.00
+ATOM     10  CA  PRO B  10         57     111      87   1.00 22.00
+ATOM     11  CA  ASN B  11         57     111      90   1.00 22.00
+ATOM     12  CA  HIS B  12         54     111      90   1.00 22.00
+ATOM     13  CA  ARG B  13         54     114      90   1.00 22.00
+ATOM     14  CA  ASP B  14         54     114      93   1.00 22.00
+TER   

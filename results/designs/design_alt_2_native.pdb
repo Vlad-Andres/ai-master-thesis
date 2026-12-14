@@ -1,0 +1,33 @@
+MODEL 
+ATOM      0  CA  TYR A   0         12      54     138   1.00 22.00
+ATOM      1  CA  GLN A   1         12      51     138   1.00 22.00
+ATOM      2  CA  ARG A   2          9      51     138   1.00 22.00
+ATOM      3  CA  MET A   3          9      51     141   1.00 22.00
+ATOM      4  CA  GLN A   4         12      51     141   1.00 22.00
+ATOM      5  CA  PRO A   5         12      54     141   1.00 22.00
+ATOM      6  CA  VAL A   6          9      54     141   1.00 22.00
+ATOM      7  CA  HIS A   7          9      54     144   1.00 22.00
+ATOM      8  CA  GLY A   8          9      57     144   1.00 22.00
+ATOM      9  CA  SER A   9          9      57     141   1.00 22.00
+ATOM     10  CA  ASN A  10          6      57     141   1.00 22.00
+ATOM     11  CA  ASP A  11          6      57     138   1.00 22.00
+ATOM     12  CA  THR A  12          9      57     138   1.00 22.00
+ATOM     13  CA  ASP A  13          9      57     135   1.00 22.00
+ATOM     14  CA  ARG A  14          6      57     135   1.00 22.00
+TER   
+ATOM      0  CA  GLU B   0          6      54     135   1.00 22.00
+ATOM      1  CA  LYS B   1          6      51     135   1.00 22.00
+ATOM      2  CA  GLU B   2          9      51     135   1.00 22.00
+ATOM      3  CA  ASN B   3         12      51     135   1.00 22.00
+ATOM      4  CA  PRO B   4         12      54     135   1.00 22.00
+ATOM      5  CA  LYS B   5          9      54     135   1.00 22.00
+ATOM      6  CA  TRP B   6          9      54     138   1.00 22.00
+ATOM      7  CA  LYS B   7          6      54     138   1.00 22.00
+ATOM      8  CA  GLU B   8          6      51     138   1.00 22.00
+ATOM      9  CA  ALA B   9          6      51     141   1.00 22.00
+ATOM     10  CA  SER B  10          6      48     141   1.00 22.00
+ATOM     11  CA  THR B  11          9      48     141   1.00 22.00
+ATOM     12  CA  ASP B  12          9      48     144   1.00 22.00
+ATOM     13  CA  HIS B  13          9      51     144   1.00 22.00
+ATOM     14  CA  GLY B  14          6      51     144   1.00 22.00
+TER   

@@ -74,7 +74,7 @@ class LowerEnergyStructure:
 @dataclass
 class NativeSearchResult:
     lowest_temperature_structures: list["LowestTemperatureStructure"]  # Lowest Etot first
-    designed_etot: int                                         # Etot of the designed pose, solvation included
+    designed_etot: int                                         # Etot of the designed structure, solvation included
     lower_energy_structures: list[LowerEnergyStructure]        # Below designed_etot, from every seed; lowest first
 
     @property

@@ -57,7 +57,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.pylint]
-max-args = 10  # run_latticewater: 6 simulator settings + 4 keyword-only options
+max-args = 11  # run_latticewater: 6 simulator settings + 5 keyword-only options
 
 [tool.mypy]
 files = ["src"]
